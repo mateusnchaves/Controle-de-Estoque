@@ -33,12 +33,22 @@ def _padrao_like(texto: str) -> str:
 
 
 def listar_produtos(
-    conexao: sqlite3.Connection, busca: str | None = None, local: str | None = None
+    conexao: sqlite3.Connection,
+    busca: str | None = None,
+    local: str | None = None,
+    data_base: date | None = None,
 ) -> list[dict]:
-    """Produtos com seus lotes. A busca olha nome, código do produto e código do lote."""
+    """Produtos com seus lotes. A busca olha nome, código do produto e código do lote.
+
+    `saldo_total` soma os lotes de todos os locais, mesmo quando há filtro por local,
+    porque é ele que se compara com o estoque mínimo.
+    """
+    data_base = data_base or hoje()
     linhas = conexao.execute(
         r"""
         SELECT p.id, p.codigo, p.nome, p.categoria, p.estoque_minimo,
+               (SELECT COALESCE(SUM(quantidade), 0) FROM lotes WHERE produto_id = p.id)
+                   AS saldo_total,
                l.id AS lote_id, l.lote, l.validade, l.local, l.quantidade
         FROM produtos p
         LEFT JOIN lotes l ON l.produto_id = p.id
@@ -63,6 +73,7 @@ def listar_produtos(
                 "nome": linha["nome"],
                 "categoria": linha["categoria"],
                 "estoque_minimo": linha["estoque_minimo"],
+                "saldo_total": linha["saldo_total"],
                 "lotes": [],
             },
         )
@@ -74,9 +85,15 @@ def listar_produtos(
                     "validade": linha["validade"],
                     "local": linha["local"],
                     "quantidade": linha["quantidade"],
+                    "dias_para_vencer": _dias_para_vencer(linha["validade"], data_base),
                 }
             )
     return list(produtos.values())
+
+
+def _dias_para_vencer(validade: str, data_base: date) -> int:
+    """Negativo = já vencido; 0 = vence hoje."""
+    return (date.fromisoformat(validade) - data_base).days
 
 
 def listar_locais(conexao: sqlite3.Connection) -> list[str]:
@@ -176,7 +193,7 @@ def alertas_vencimento(
     vencidos, a_vencer = [], []
     for linha in linhas:
         item = dict(linha)
-        item["dias_para_vencer"] = (date.fromisoformat(item["validade"]) - data_base).days
+        item["dias_para_vencer"] = _dias_para_vencer(item["validade"], data_base)
         (vencidos if item["dias_para_vencer"] < 0 else a_vencer).append(item)
 
     return {

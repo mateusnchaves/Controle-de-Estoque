@@ -11,6 +11,7 @@ class Lote(BaseModel):
     validade: str
     local: str
     quantidade: int
+    dias_para_vencer: int  # negativo = já vencido
 
 
 class Produto(BaseModel):
@@ -19,6 +20,7 @@ class Produto(BaseModel):
     nome: str
     categoria: str
     estoque_minimo: int
+    saldo_total: int  # soma dos lotes em todos os locais
     lotes: list[Lote]
 
 
