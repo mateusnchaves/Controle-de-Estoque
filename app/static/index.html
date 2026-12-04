@@ -20,7 +20,7 @@
 
   <main class="container">
     <!-- Mensagens gerais (sucesso/erro) lidas por leitores de tela -->
-    <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+    <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
 
     <section id="estoque" aria-labelledby="titulo-estoque">
       <h2 id="titulo-estoque">Estoque</h2>
@@ -38,7 +38,8 @@
         </div>
       </form>
 
-      <div id="lista-estoque" aria-live="polite"></div>
+      <p id="resumo-estoque" class="texto-suave" role="status" aria-live="polite"></p>
+      <div id="lista-estoque"></div>
     </section>
 
     <section id="alertas" aria-labelledby="titulo-alertas">
@@ -54,17 +55,17 @@
           <button type="submit" class="botao">Atualizar</button>
         </div>
       </form>
-      <div id="lista-vencimento" aria-live="polite"></div>
+      <div id="lista-vencimento"></div>
 
       <h3>Produtos abaixo do estoque mínimo</h3>
       <p class="texto-suave">Saldo total = soma dos lotes do produto em todos os locais.</p>
-      <div id="lista-minimo" aria-live="polite"></div>
+      <div id="lista-minimo"></div>
     </section>
 
     <section id="historico" aria-labelledby="titulo-historico">
       <h2 id="titulo-historico">Histórico de movimentações</h2>
       <p class="texto-suave">Últimas 100 movimentações, da mais recente para a mais antiga.</p>
-      <div id="lista-historico" aria-live="polite"></div>
+      <div id="lista-historico"></div>
     </section>
   </main>
 
@@ -74,14 +75,14 @@
       <p id="info-lote" class="info-lote"></p>
 
       <fieldset class="campo">
-        <legend>Tipo</legend>
+        <legend>Tipo <span class="texto-suave">(obrigatório)</span></legend>
         <label class="opcao"><input type="radio" name="tipo" value="ENTRADA"> Entrada</label>
         <label class="opcao"><input type="radio" name="tipo" value="SAIDA"> Saída</label>
       </fieldset>
 
       <div class="campo">
-        <label for="quantidade">Quantidade</label>
-        <input id="quantidade" name="quantidade" type="number" min="1" step="1" inputmode="numeric" required>
+        <label for="quantidade">Quantidade <span class="texto-suave">(obrigatório)</span></label>
+        <input id="quantidade" name="quantidade" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="erro-movimentacao">
       </div>
 
       <div class="campo">
@@ -89,7 +90,7 @@
         <input id="observacao" name="observacao" type="text" maxlength="200">
       </div>
 
-      <p id="erro-movimentacao" class="erro" role="alert" aria-live="assertive"></p>
+      <p id="erro-movimentacao" class="erro" role="alert"></p>
 
       <div class="acoes">
         <button type="button" class="botao secundario" id="cancelar-movimentacao">Cancelar</button>

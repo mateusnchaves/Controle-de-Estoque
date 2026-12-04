@@ -31,11 +31,12 @@ body {
   padding: 0 16px;
 }
 
-/* Foco sempre visível para quem navega pelo teclado */
+/* Foco sempre visível para quem navega pelo teclado (contraste ≥ 3:1 no fundo claro) */
 :focus-visible {
-  outline: 3px solid #f5a623;
+  outline: 3px solid #b45309;
   outline-offset: 2px;
 }
+.topo :focus-visible { outline-color: #fff; }
 
 /* Texto só para leitores de tela */
 .visualmente-oculto {
@@ -162,6 +163,8 @@ td.numero, th.numero { text-align: right; }
   background: #fff;
   border: 1px solid var(--cor-borda);
 }
+/* Vazio, o aviso não ocupa espaço, mas continua no DOM (região aria-live) */
+.aviso:empty { padding: 0; margin: 0; border: 0; }
 .aviso.sucesso { background: var(--cor-sucesso-fundo); border-color: var(--cor-sucesso); color: var(--cor-sucesso); }
 .aviso.erro, .estado.erro { background: var(--cor-erro-fundo); border-color: var(--cor-erro); color: var(--cor-erro); }
 

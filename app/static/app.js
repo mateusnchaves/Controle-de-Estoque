@@ -37,11 +37,11 @@ function formatarData(iso) {
   return `${dia}/${mes}/${ano}`;
 }
 
+/** Mostra uma mensagem no topo. A área é uma região aria-live, lida por leitores de tela. */
 function mostrarAviso(texto, tipo = "sucesso") {
   const aviso = document.getElementById("aviso");
-  aviso.textContent = texto;
   aviso.className = `aviso ${tipo}`;
-  aviso.hidden = false;
+  aviso.textContent = texto;
 }
 
 function estado(texto, tipo = "") {
@@ -73,12 +73,16 @@ async function carregarEstoque() {
   if (busca) parametros.set("busca", busca);
   if (local) parametros.set("local", local);
 
+  const resumo = document.getElementById("resumo-estoque");
   container.innerHTML = estado("Carregando estoque…");
   try {
     const produtos = await api(`/api/produtos?${parametros}`);
     container.innerHTML = desenharEstoque(produtos);
+    const total = lotesPorId.size;
+    resumo.textContent = `${total} ${total === 1 ? "lote encontrado" : "lotes encontrados"}.`;
   } catch (erro) {
     container.innerHTML = estado(erro.message, "erro");
+    resumo.textContent = "";
   }
 }
 
@@ -338,6 +342,8 @@ async function enviarMovimentacao(evento) {
       `Novo saldo: ${movimentacao.saldo_atual_lote}.`
     );
     await recarregarTudo();
+    // A tabela foi redesenhada: devolve o foco ao botão do mesmo lote.
+    document.querySelector(`[data-movimentar="${movimentacao.lote_id}"]`)?.focus();
   } catch (erro) {
     erroMovimentacao.textContent = erro.message; // sempre mostra a mensagem da API
   } finally {

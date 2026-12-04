@@ -52,7 +52,13 @@ async def saldo_insuficiente(request: Request, exc: SaldoInsuficiente):
     return _resposta(409, str(exc))
 
 
+async def erro_inesperado(request: Request, exc: Exception):
+    # O detalhe técnico fica no log do servidor; o usuário recebe uma mensagem compreensível.
+    return _resposta(500, "Ocorreu um erro inesperado no servidor. Tente novamente.")
+
+
 def registrar_tratadores(app: FastAPI) -> None:
+    app.add_exception_handler(Exception, erro_inesperado)
     app.add_exception_handler(RequestValidationError, erro_de_validacao)
     app.add_exception_handler(HTTPException, erro_http)
     app.add_exception_handler(LoteNaoEncontrado, lote_nao_encontrado)
