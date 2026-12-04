@@ -7,7 +7,8 @@ from fastapi import Depends, FastAPI, Query
 
 from app import estoque
 from app.database import iniciar_banco, obter_conexao
-from app.schemas import Produto
+from app.erros import registrar_tratadores
+from app.schemas import Erro, Movimentacao, NovaMovimentacao, Produto
 
 
 @asynccontextmanager
@@ -22,6 +23,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=ciclo_de_vida,
 )
+registrar_tratadores(app)
 
 
 @app.get("/api/produtos", response_model=list[Produto], tags=["Estoque"])
@@ -38,3 +40,34 @@ def listar_produtos(
 def listar_locais(conexao: sqlite3.Connection = Depends(obter_conexao)):
     """Locais de estoque existentes, para montar o filtro."""
     return estoque.listar_locais(conexao)
+
+
+@app.post(
+    "/api/movimentacoes",
+    response_model=Movimentacao,
+    status_code=201,
+    tags=["Movimentações"],
+    responses={
+        400: {"model": Erro, "description": "Requisição mal formada"},
+        404: {"model": Erro, "description": "Lote não encontrado"},
+        409: {"model": Erro, "description": "Saldo insuficiente para a saída"},
+        422: {"model": Erro, "description": "Dados inválidos"},
+    },
+)
+def registrar_movimentacao(
+    dados: NovaMovimentacao, conexao: sqlite3.Connection = Depends(obter_conexao)
+):
+    """Registra uma entrada ou saída. Uma saída nunca deixa o saldo do lote negativo."""
+    return estoque.registrar_movimentacao(
+        conexao, dados.lote_id, dados.tipo, dados.quantidade, dados.observacao
+    )
+
+
+@app.get("/api/movimentacoes", response_model=list[Movimentacao], tags=["Movimentações"])
+def listar_movimentacoes(
+    lote_id: int | None = Query(None, description="Filtra o histórico de um lote"),
+    limite: int = Query(100, ge=1, le=500),
+    conexao: sqlite3.Connection = Depends(obter_conexao),
+):
+    """Histórico de movimentações, da mais recente para a mais antiga."""
+    return estoque.listar_movimentacoes(conexao, lote_id=lote_id, limite=limite)

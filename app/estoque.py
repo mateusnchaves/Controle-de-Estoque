@@ -2,7 +2,19 @@
 
 import sqlite3
 
-from app.database import sem_acento
+from app.database import agora_utc, sem_acento
+
+
+class LoteNaoEncontrado(Exception):
+    def __init__(self, lote_id: int):
+        super().__init__(f"Lote {lote_id} não encontrado.")
+
+
+class SaldoInsuficiente(Exception):
+    def __init__(self, disponivel: int, solicitado: int):
+        super().__init__(
+            f"Saldo insuficiente: disponível {disponivel}, solicitado {solicitado}."
+        )
 
 
 def _padrao_like(texto: str) -> str:
@@ -61,3 +73,70 @@ def listar_produtos(
 def listar_locais(conexao: sqlite3.Connection) -> list[str]:
     linhas = conexao.execute("SELECT DISTINCT local FROM lotes ORDER BY local").fetchall()
     return [linha["local"] for linha in linhas]
+
+
+def registrar_movimentacao(
+    conexao: sqlite3.Connection,
+    lote_id: int,
+    tipo: str,
+    quantidade: int,
+    observacao: str = "",
+) -> dict:
+    """Registra uma entrada ou saída e atualiza o saldo do lote na mesma transação.
+
+    A saída usa um UPDATE condicional (`quantidade >= ?`): o banco só desconta se houver
+    saldo, numa única operação atômica. Se nenhuma linha mudar, nada é gravado.
+    """
+    with conexao:  # commit no final; rollback se der erro
+        if tipo == "ENTRADA":
+            cursor = conexao.execute(
+                "UPDATE lotes SET quantidade = quantidade + ? WHERE id = ?",
+                (quantidade, lote_id),
+            )
+        else:
+            cursor = conexao.execute(
+                "UPDATE lotes SET quantidade = quantidade - ? WHERE id = ? AND quantidade >= ?",
+                (quantidade, lote_id, quantidade),
+            )
+
+        if cursor.rowcount == 0:
+            lote = conexao.execute(
+                "SELECT quantidade FROM lotes WHERE id = ?", (lote_id,)
+            ).fetchone()
+            if lote is None:
+                raise LoteNaoEncontrado(lote_id)
+            raise SaldoInsuficiente(disponivel=lote["quantidade"], solicitado=quantidade)
+
+        cursor = conexao.execute(
+            "INSERT INTO movimentacoes (lote_id, tipo, quantidade, data, observacao) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (lote_id, tipo, quantidade, agora_utc(), observacao.strip()),
+        )
+        movimentacao_id = cursor.lastrowid
+
+    return listar_movimentacoes(conexao, movimentacao_id=movimentacao_id)[0]
+
+
+def listar_movimentacoes(
+    conexao: sqlite3.Connection,
+    lote_id: int | None = None,
+    movimentacao_id: int | None = None,
+    limite: int = 100,
+) -> list[dict]:
+    """Histórico do mais recente ao mais antigo, com dados do lote e do produto."""
+    linhas = conexao.execute(
+        """
+        SELECT m.id, m.lote_id, l.lote, l.local, p.codigo AS produto_codigo,
+               p.nome AS produto_nome, m.tipo, m.quantidade, m.data, m.observacao,
+               l.quantidade AS saldo_atual_lote
+        FROM movimentacoes m
+        JOIN lotes l    ON l.id = m.lote_id
+        JOIN produtos p ON p.id = l.produto_id
+        WHERE (:lote_id IS NULL OR m.lote_id = :lote_id)
+          AND (:mov_id  IS NULL OR m.id = :mov_id)
+        ORDER BY m.data DESC, m.id DESC
+        LIMIT :limite
+        """,
+        {"lote_id": lote_id, "mov_id": movimentacao_id, "limite": limite},
+    ).fetchall()
+    return [dict(linha) for linha in linhas]
