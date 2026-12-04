@@ -4,12 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Controle de Estoque — Day Pharma</title>
+  <!-- Atkinson Hyperlegible: fonte desenhada para máxima legibilidade -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
   <header class="topo">
     <div class="container topo-conteudo">
-      <h1>Controle de Estoque</h1>
+      <p class="marca">Controle de Estoque</p>
       <nav aria-label="Seções">
         <a href="#estoque">Estoque</a>
         <a href="#alertas">Alertas</a>
@@ -18,15 +24,17 @@
     </div>
   </header>
 
-  <main class="container">
-    <!-- Mensagens gerais (sucesso/erro) lidas por leitores de tela -->
+  <main id="conteudo" class="container">
+    <!-- Mensagens de sucesso/erro, lidas por leitores de tela -->
     <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
 
-    <section id="estoque" aria-labelledby="titulo-estoque">
-      <h2 id="titulo-estoque">Estoque</h2>
+    <!-- ============ Estoque ============ -->
+    <section id="secao-estoque" class="secao" aria-labelledby="titulo-estoque">
+      <h1 id="titulo-estoque" tabindex="-1">Estoque</h1>
+      <p id="resumo-alertas" class="resumo"></p>
 
       <form id="form-filtros" class="filtros" role="search">
-        <div class="campo">
+        <div class="campo campo-busca">
           <label for="busca">Buscar por nome, código ou lote</label>
           <input id="busca" name="busca" type="search" placeholder="Ex.: dipirona, MED-002, AMX-A2402" autocomplete="off">
         </div>
@@ -38,37 +46,41 @@
         </div>
       </form>
 
-      <p id="resumo-estoque" class="texto-suave" role="status" aria-live="polite"></p>
+      <p id="resumo-busca" class="texto-suave" role="status" aria-live="polite"></p>
       <div id="lista-estoque"></div>
     </section>
 
-    <section id="alertas" aria-labelledby="titulo-alertas">
-      <h2 id="titulo-alertas">Alertas</h2>
+    <!-- ============ Alertas ============ -->
+    <section id="secao-alertas" class="secao" aria-labelledby="titulo-alertas" hidden>
+      <h1 id="titulo-alertas" tabindex="-1">Alertas</h1>
 
-      <h3>Lotes vencidos ou perto do vencimento</h3>
-      <form id="form-vencimento" class="filtros" novalidate>
-        <div class="campo campo-curto">
-          <label for="dias">Vencendo em até (dias)</label>
-          <input id="dias" name="dias" type="number" min="1" max="3650" step="1" value="90" inputmode="numeric">
+      <h2>Vencimento</h2>
+      <form id="form-vencimento" class="filtros filtros-linha" novalidate>
+        <div class="campo campo-dias">
+          <label for="dias">Mostrar lotes que vencem em até</label>
+          <div class="com-sufixo">
+            <input id="dias" name="dias" type="number" min="1" max="3650" step="1" value="90" inputmode="numeric" aria-describedby="sufixo-dias">
+            <span id="sufixo-dias">dias</span>
+          </div>
         </div>
-        <div class="campo campo-botao">
-          <button type="submit" class="botao">Atualizar</button>
-        </div>
+        <button type="submit" class="botao">Atualizar</button>
       </form>
       <div id="lista-vencimento"></div>
 
-      <h3>Produtos abaixo do estoque mínimo</h3>
-      <p class="texto-suave">Saldo total = soma dos lotes do produto em todos os locais.</p>
+      <h2>Abaixo do estoque mínimo</h2>
+      <p class="texto-suave">O saldo de cada produto é a soma dos lotes em todos os locais.</p>
       <div id="lista-minimo"></div>
     </section>
 
-    <section id="historico" aria-labelledby="titulo-historico">
-      <h2 id="titulo-historico">Histórico de movimentações</h2>
-      <p class="texto-suave">Últimas 100 movimentações, da mais recente para a mais antiga.</p>
+    <!-- ============ Histórico ============ -->
+    <section id="secao-historico" class="secao" aria-labelledby="titulo-historico" hidden>
+      <h1 id="titulo-historico" tabindex="-1">Histórico</h1>
+      <p class="texto-suave">As 100 movimentações mais recentes, da mais nova para a mais antiga.</p>
       <div id="lista-historico"></div>
     </section>
   </main>
 
+  <!-- ============ Diálogo de movimentação ============ -->
   <dialog id="dialogo-movimentacao" aria-labelledby="titulo-dialogo">
     <form id="form-movimentacao" novalidate>
       <h2 id="titulo-dialogo">Registrar movimentação</h2>
@@ -76,24 +88,27 @@
 
       <fieldset class="campo">
         <legend>Tipo <span class="texto-suave">(obrigatório)</span></legend>
-        <label class="opcao"><input type="radio" name="tipo" value="ENTRADA"> Entrada</label>
-        <label class="opcao"><input type="radio" name="tipo" value="SAIDA"> Saída</label>
+        <div class="alternador">
+          <label><input type="radio" name="tipo" value="ENTRADA"><span><span aria-hidden="true">▲</span> Entrada</span></label>
+          <label><input type="radio" name="tipo" value="SAIDA"><span><span aria-hidden="true">▼</span> Saída</span></label>
+        </div>
       </fieldset>
 
       <div class="campo">
         <label for="quantidade">Quantidade <span class="texto-suave">(obrigatório)</span></label>
-        <input id="quantidade" name="quantidade" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="erro-movimentacao">
+        <input id="quantidade" name="quantidade" type="number" min="1" step="1" inputmode="numeric" required aria-describedby="previa erro-movimentacao">
       </div>
 
       <div class="campo">
-        <label for="observacao">Observação (opcional)</label>
-        <input id="observacao" name="observacao" type="text" maxlength="200">
+        <label for="observacao">Observação <span class="texto-suave">(opcional)</span></label>
+        <input id="observacao" name="observacao" type="text" maxlength="200" placeholder="Ex.: separação do pedido 1234">
       </div>
 
+      <p id="previa" class="previa" aria-live="polite"></p>
       <p id="erro-movimentacao" class="erro" role="alert"></p>
 
       <div class="acoes">
-        <button type="button" class="botao secundario" id="cancelar-movimentacao">Cancelar</button>
+        <button type="button" class="botao botao-contorno" id="cancelar-movimentacao">Cancelar</button>
         <button type="submit" class="botao">Registrar</button>
       </div>
     </form>

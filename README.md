@@ -115,7 +115,7 @@ Um mesmo lote não pode se repetir no mesmo local para o mesmo produto: `UNIQUE 
 
 | Método | Rota | O que faz |
 |---|---|---|
-| GET | `/api/produtos?busca=&local=` | Produtos com seus lotes. A busca olha nome, código e lote e ignora maiúsculas e acentos. |
+| GET | `/api/produtos?busca=&local=` | Produtos com seus lotes. A busca olha nome, código e lote e ignora maiúsculas e acentos. Cada produto traz `saldo_total` (todos os locais) e cada lote traz `dias_para_vencer`. |
 | GET | `/api/locais` | Locais existentes, para o filtro. |
 | POST | `/api/movimentacoes` | Registra entrada ou saída: `{"lote_id": 102, "tipo": "SAIDA", "quantidade": 5, "observacao": "..."}` |
 | GET | `/api/movimentacoes?lote_id=&limite=100` | Histórico, do mais recente ao mais antigo. |
@@ -154,6 +154,14 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 - **Entrada só em lote existente.** O cadastro de lote novo ficou fora do escopo.
 - **Histórico imutável.** Não existem rotas para editar ou apagar movimentações.
 
+### Interface
+
+- **Menu no topo** com três seções (Estoque, Alertas, Histórico). Só a seção escolhida aparece, e o endereço muda (`#alertas`), então dá para compartilhar o link.
+- **Lotes agrupados por produto.** No cabeçalho de cada produto, uma barra mostra o saldo total e um traço marca o mínimo. A barra fica vermelha quando falta estoque.
+- **Tarja lateral em cada lote**, como a de uma caixa de remédio: verde no prazo, âmbar vencendo em até 90 dias, vermelha vencido, cinza sem saldo.
+- **Prévia do saldo** no diálogo de movimentação, enquanto a pessoa digita. Ela já avisa quando a saída é maior que o disponível.
+- **Fonte Atkinson Hyperlegible**, criada pelo Braille Institute para leitura fácil. É carregada do Google Fonts; sem internet, a página usa a fonte do sistema.
+
 ### Acessibilidade
 
 - Todos os campos têm label.
@@ -161,6 +169,10 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 - O diálogo de movimentação usa o `<dialog>` nativo, que prende o foco e fecha com Esc.
 - Mensagens de sucesso e erro ficam em regiões `aria-live`.
 - Os status (vencido, abaixo do mínimo, entrada/saída) usam ícone e texto, não só cor.
+- Há um link "Pular para o conteúdo".
+- Ao trocar de seção, o foco vai para o título dela.
+- Depois de registrar uma movimentação, o foco volta para o botão do lote.
+- A animação de destaque respeita `prefers-reduced-motion`.
 
 ## O que eu faria a seguir com mais tempo
 
