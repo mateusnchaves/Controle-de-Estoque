@@ -8,7 +8,14 @@ from fastapi import Depends, FastAPI, Query
 from app import estoque
 from app.database import iniciar_banco, obter_conexao
 from app.erros import registrar_tratadores
-from app.schemas import Erro, Movimentacao, NovaMovimentacao, Produto
+from app.schemas import (
+    AlertasVencimento,
+    Erro,
+    Movimentacao,
+    NovaMovimentacao,
+    Produto,
+    ProdutoAbaixoDoMinimo,
+)
 
 
 @asynccontextmanager
@@ -71,3 +78,20 @@ def listar_movimentacoes(
 ):
     """Histórico de movimentações, da mais recente para a mais antiga."""
     return estoque.listar_movimentacoes(conexao, lote_id=lote_id, limite=limite)
+
+
+@app.get("/api/alertas/vencimento", response_model=AlertasVencimento, tags=["Alertas"])
+def alertas_vencimento(
+    dias: int = Query(90, ge=1, le=3650, description="Janela em dias a partir de hoje"),
+    conexao: sqlite3.Connection = Depends(obter_conexao),
+):
+    """Lotes já vencidos e lotes que vencem nos próximos `dias` dias (fuso de São Paulo)."""
+    return estoque.alertas_vencimento(conexao, dias)
+
+
+@app.get(
+    "/api/alertas/estoque-minimo", response_model=list[ProdutoAbaixoDoMinimo], tags=["Alertas"]
+)
+def alertas_estoque_minimo(conexao: sqlite3.Connection = Depends(obter_conexao)):
+    """Produtos cujo saldo somado em todos os locais está abaixo do estoque mínimo."""
+    return estoque.alertas_estoque_minimo(conexao)

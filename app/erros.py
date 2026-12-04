@@ -12,7 +12,8 @@ MENSAGENS_POR_CAMPO = {
     "tipo": "Informe o tipo da movimentação: ENTRADA ou SAIDA.",
     "quantidade": "A quantidade deve ser um número inteiro maior que zero.",
     "observacao": "A observação pode ter no máximo 200 caracteres.",
-    "limite": "O limite deve ser um número inteiro entre 1 e 500.",
+    "dias": "O prazo deve ser um número inteiro de dias entre 1 e 3650.",
+    "limite":"O limite deve ser um número inteiro entre 1 e 500.",
 }
 
 

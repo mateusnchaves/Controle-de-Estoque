@@ -44,6 +44,33 @@ class Movimentacao(BaseModel):
     saldo_atual_lote: int
 
 
+class LoteVencendo(BaseModel):
+    id: int
+    lote: str
+    validade: str
+    local: str
+    quantidade: int
+    produto_codigo: str
+    produto_nome: str
+    dias_para_vencer: int  # negativo = já vencido
+
+
+class AlertasVencimento(BaseModel):
+    data_base: str
+    dias: int
+    vencidos: list[LoteVencendo]
+    a_vencer: list[LoteVencendo]
+
+
+class ProdutoAbaixoDoMinimo(BaseModel):
+    id: int
+    codigo: str
+    nome: str
+    estoque_minimo: int
+    saldo_total: int
+    falta: int
+
+
 class Erro(BaseModel):
     erro: str
     campos: dict[str, str] | None = None

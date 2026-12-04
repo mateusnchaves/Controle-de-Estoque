@@ -1,8 +1,17 @@
 """Regras de negócio e consultas do estoque. Funções simples que recebem a conexão."""
 
 import sqlite3
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from app.database import agora_utc, sem_acento
+
+FUSO = ZoneInfo("America/Sao_Paulo")
+
+
+def hoje() -> date:
+    """Data de hoje no fuso da operação (evita virar o dia às 21h por causa do UTC)."""
+    return datetime.now(FUSO).date()
 
 
 class LoteNaoEncontrado(Exception):
@@ -138,5 +147,58 @@ def listar_movimentacoes(
         LIMIT :limite
         """,
         {"lote_id": lote_id, "mov_id": movimentacao_id, "limite": limite},
+    ).fetchall()
+    return [dict(linha) for linha in linhas]
+
+
+def alertas_vencimento(
+    conexao: sqlite3.Connection, dias: int = 90, data_base: date | None = None
+) -> dict:
+    """Lotes com saldo que já venceram ou vencem em até `dias` dias, por validade.
+
+    Um lote que vence hoje ainda não está vencido (pode ser usado até o fim do dia).
+    """
+    data_base = data_base or hoje()
+    limite = data_base + timedelta(days=dias)
+
+    linhas = conexao.execute(
+        """
+        SELECT l.id, l.lote, l.validade, l.local, l.quantidade,
+               p.codigo AS produto_codigo, p.nome AS produto_nome
+        FROM lotes l
+        JOIN produtos p ON p.id = l.produto_id
+        WHERE l.quantidade > 0 AND l.validade <= ?
+        ORDER BY l.validade, p.nome
+        """,
+        (limite.isoformat(),),
+    ).fetchall()
+
+    vencidos, a_vencer = [], []
+    for linha in linhas:
+        item = dict(linha)
+        item["dias_para_vencer"] = (date.fromisoformat(item["validade"]) - data_base).days
+        (vencidos if item["dias_para_vencer"] < 0 else a_vencer).append(item)
+
+    return {
+        "data_base": data_base.isoformat(),
+        "dias": dias,
+        "vencidos": vencidos,
+        "a_vencer": a_vencer,
+    }
+
+
+def alertas_estoque_minimo(conexao: sqlite3.Connection) -> list[dict]:
+    """Produtos cujo saldo total (soma dos lotes em todos os locais) está abaixo do mínimo."""
+    linhas = conexao.execute(
+        """
+        SELECT p.id, p.codigo, p.nome, p.estoque_minimo,
+               COALESCE(SUM(l.quantidade), 0)                    AS saldo_total,
+               p.estoque_minimo - COALESCE(SUM(l.quantidade), 0) AS falta
+        FROM produtos p
+        LEFT JOIN lotes l ON l.produto_id = p.id
+        GROUP BY p.id
+        HAVING saldo_total < p.estoque_minimo
+        ORDER BY falta DESC, p.nome
+        """
     ).fetchall()
     return [dict(linha) for linha in linhas]
