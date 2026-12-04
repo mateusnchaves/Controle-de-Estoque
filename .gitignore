@@ -1,0 +1,15 @@
+# Ambiente Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Banco de dados local (é recriado a partir de dados/)
+*.db
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.env

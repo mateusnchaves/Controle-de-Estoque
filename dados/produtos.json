@@ -1,0 +1,9 @@
+[
+  { "id": 1, "codigo": "MED-001", "nome": "Dipirona 500 mg", "categoria": "Analgésicos", "estoqueMinimo": 40 },
+  { "id": 2, "codigo": "MED-002", "nome": "Paracetamol 750 mg", "categoria": "Analgésicos", "estoqueMinimo": 35 },
+  { "id": 3, "codigo": "MED-003", "nome": "Amoxicilina 500 mg", "categoria": "Antibióticos", "estoqueMinimo": 25 },
+  { "id": 4, "codigo": "MED-004", "nome": "Losartana 50 mg", "categoria": "Cardiovascular", "estoqueMinimo": 30 },
+  { "id": 5, "codigo": "MED-005", "nome": "Omeprazol 20 mg", "categoria": "Gastrointestinal", "estoqueMinimo": 30 },
+  { "id": 6, "codigo": "MED-006", "nome": "Soro fisiológico 500 ml", "categoria": "Soluções", "estoqueMinimo": 20 }
+]
+

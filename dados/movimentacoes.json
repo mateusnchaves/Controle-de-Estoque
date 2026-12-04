@@ -1,0 +1,7 @@
+[
+  { "id": 1001, "loteId": 101, "tipo": "ENTRADA", "quantidade": 100, "data": "2026-11-20T13:30:00Z", "observacao": "Recebimento inicial" },
+  { "id": 1002, "loteId": 101, "tipo": "SAIDA", "quantidade": 14, "data": "2026-11-22T15:10:00Z", "observacao": "Separação de pedido" },
+  { "id": 1003, "loteId": 103, "tipo": "ENTRADA", "quantidade": 35, "data": "2026-11-21T10:00:00Z", "observacao": "Recebimento inicial" },
+  { "id": 1004, "loteId": 103, "tipo": "SAIDA", "quantidade": 6, "data": "2026-11-25T17:42:00Z", "observacao": "Separação de pedido" }
+]
+
