@@ -91,7 +91,7 @@ function desenharEstoque(produtos) {
       linhas.push(`
         <tr>
           <td data-rotulo="Código">${esc(produto.codigo)}</td>
-          <td data-rotulo="Produto">${esc(produto.nome)}<br><span class="texto-suave">${esc(produto.categoria)}</span></td>
+          <td data-rotulo="Produto"><div>${esc(produto.nome)}<br><span class="texto-suave">${esc(produto.categoria)}</span></div></td>
           <td data-rotulo="Lote">${esc(lote.lote)}</td>
           <td data-rotulo="Validade">${formatarData(lote.validade)}</td>
           <td data-rotulo="Local">${esc(lote.local)}</td>
@@ -125,6 +125,155 @@ function desenharEstoque(produtos) {
       </thead>
       <tbody>${linhas.join("")}</tbody>
     </table>`;
+}
+
+// ---------- Alertas ----------
+
+/** Etiqueta com ícone + texto: o status não depende só da cor. */
+function etiqueta(texto, tipo) {
+  const icones = { perigo: "⛔", atencao: "⚠️", ok: "✔", entrada: "▲", saida: "▼" };
+  return `<span class="etiqueta ${tipo}"><span aria-hidden="true">${icones[tipo]}</span> ${esc(texto)}</span>`;
+}
+
+function textoPrazo(dias) {
+  if (dias < 0) return `Vencido há ${-dias} ${-dias === 1 ? "dia" : "dias"}`;
+  if (dias === 0) return "Vence hoje";
+  return `Vence em ${dias} ${dias === 1 ? "dia" : "dias"}`;
+}
+
+async function carregarVencimento() {
+  const container = document.getElementById("lista-vencimento");
+  const diasTexto = document.getElementById("dias").value.trim();
+  const dias = Number(diasTexto);
+  if (diasTexto === "" || !Number.isInteger(dias) || dias < 1 || dias > 3650) {
+    container.innerHTML = estado("O prazo deve ser um número inteiro de dias entre 1 e 3650.", "erro");
+    return;
+  }
+
+  container.innerHTML = estado("Carregando alertas de vencimento…");
+  try {
+    const alertas = await api(`/api/alertas/vencimento?dias=${dias}`);
+    const itens = [...alertas.vencidos, ...alertas.a_vencer];
+    if (itens.length === 0) {
+      container.innerHTML = estado(`Nenhum lote vencido ou vencendo nos próximos ${dias} dias.`);
+      return;
+    }
+    container.innerHTML = `
+      <table class="tabela-responsiva">
+        <caption class="visualmente-oculto">Lotes vencidos ou vencendo em até ${dias} dias</caption>
+        <thead>
+          <tr>
+            <th scope="col">Situação</th>
+            <th scope="col">Produto</th>
+            <th scope="col">Lote</th>
+            <th scope="col">Validade</th>
+            <th scope="col">Local</th>
+            <th scope="col" class="numero">Quantidade</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${itens.map((lote) => `
+            <tr class="${lote.dias_para_vencer < 0 ? "linha-perigo" : ""}">
+              <td data-rotulo="Situação">${etiqueta(textoPrazo(lote.dias_para_vencer), lote.dias_para_vencer < 0 ? "perigo" : "atencao")}</td>
+              <td data-rotulo="Produto"><div>${esc(lote.produto_nome)} <span class="texto-suave">(${esc(lote.produto_codigo)})</span></div></td>
+              <td data-rotulo="Lote">${esc(lote.lote)}</td>
+              <td data-rotulo="Validade">${formatarData(lote.validade)}</td>
+              <td data-rotulo="Local">${esc(lote.local)}</td>
+              <td data-rotulo="Quantidade" class="numero">${lote.quantidade}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`;
+  } catch (erro) {
+    container.innerHTML = estado(erro.message, "erro");
+  }
+}
+
+async function carregarEstoqueMinimo() {
+  const container = document.getElementById("lista-minimo");
+  container.innerHTML = estado("Carregando produtos abaixo do mínimo…");
+  try {
+    const produtos = await api("/api/alertas/estoque-minimo");
+    if (produtos.length === 0) {
+      container.innerHTML = estado("Todos os produtos estão com saldo igual ou acima do mínimo.");
+      return;
+    }
+    container.innerHTML = `
+      <table class="tabela-responsiva">
+        <caption class="visualmente-oculto">Produtos abaixo do estoque mínimo</caption>
+        <thead>
+          <tr>
+            <th scope="col">Situação</th>
+            <th scope="col">Produto</th>
+            <th scope="col" class="numero">Saldo total</th>
+            <th scope="col" class="numero">Mínimo</th>
+            <th scope="col" class="numero">Falta</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${produtos.map((p) => `
+            <tr>
+              <td data-rotulo="Situação">${etiqueta("Abaixo do mínimo", "atencao")}</td>
+              <td data-rotulo="Produto"><div>${esc(p.nome)} <span class="texto-suave">(${esc(p.codigo)})</span></div></td>
+              <td data-rotulo="Saldo total" class="numero">${p.saldo_total}</td>
+              <td data-rotulo="Mínimo" class="numero">${p.estoque_minimo}</td>
+              <td data-rotulo="Falta" class="numero"><strong>${p.falta}</strong></td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`;
+  } catch (erro) {
+    container.innerHTML = estado(erro.message, "erro");
+  }
+}
+
+// ---------- Histórico ----------
+
+function formatarDataHora(isoUtc) {
+  return new Date(isoUtc).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}
+
+async function carregarHistorico() {
+  const container = document.getElementById("lista-historico");
+  container.innerHTML = estado("Carregando histórico…");
+  try {
+    const movimentacoes = await api("/api/movimentacoes?limite=100");
+    if (movimentacoes.length === 0) {
+      container.innerHTML = estado("Nenhuma movimentação registrada ainda.");
+      return;
+    }
+    container.innerHTML = `
+      <table class="tabela-responsiva">
+        <caption class="visualmente-oculto">Histórico de movimentações</caption>
+        <thead>
+          <tr>
+            <th scope="col">Data</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Produto</th>
+            <th scope="col">Lote</th>
+            <th scope="col">Local</th>
+            <th scope="col" class="numero">Quantidade</th>
+            <th scope="col">Observação</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${movimentacoes.map((m) => `
+            <tr>
+              <td data-rotulo="Data">${formatarDataHora(m.data)}</td>
+              <td data-rotulo="Tipo">${m.tipo === "ENTRADA" ? etiqueta("Entrada", "entrada") : etiqueta("Saída", "saida")}</td>
+              <td data-rotulo="Produto">${esc(m.produto_nome)}</td>
+              <td data-rotulo="Lote">${esc(m.lote)}</td>
+              <td data-rotulo="Local">${esc(m.local)}</td>
+              <td data-rotulo="Quantidade" class="numero">${m.tipo === "ENTRADA" ? "+" : "−"}${m.quantidade}</td>
+              <td data-rotulo="Observação">${esc(m.observacao) || '<span class="texto-suave">—</span>'}</td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`;
+  } catch (erro) {
+    container.innerHTML = estado(erro.message, "erro");
+  }
 }
 
 // ---------- Diálogo de movimentação ----------
@@ -199,8 +348,18 @@ async function enviarMovimentacao(evento) {
 // ---------- Inicialização ----------
 
 async function recarregarTudo() {
-  await carregarEstoque();
+  await Promise.all([
+    carregarEstoque(),
+    carregarVencimento(),
+    carregarEstoqueMinimo(),
+    carregarHistorico(),
+  ]);
 }
+
+document.getElementById("form-vencimento").addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  carregarVencimento();
+});
 
 let esperaBusca;
 document.getElementById("busca").addEventListener("input", () => {

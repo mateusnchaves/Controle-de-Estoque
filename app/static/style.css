@@ -54,9 +54,26 @@ body {
   padding: 12px 0;
 }
 .topo h1 { margin: 0; font-size: 1.4rem; }
+.topo-conteudo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+.topo nav { display: flex; gap: 4px; }
+.topo nav a {
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: var(--raio);
+}
+.topo nav a:hover { background: rgba(255, 255, 255, 0.15); text-decoration: underline; }
 
-section { margin: 24px 0 40px; }
+section { margin: 24px 0 40px; scroll-margin-top: 16px; }
 h2 { font-size: 1.25rem; margin: 0 0 12px; }
+h3 { font-size: 1.05rem; margin: 24px 0 8px; }
 
 /* ---------- Formulários ---------- */
 .filtros {
@@ -66,6 +83,8 @@ h2 { font-size: 1.25rem; margin: 0 0 12px; }
   margin-bottom: 16px;
 }
 .filtros .campo { flex: 1 1 220px; }
+.filtros .campo-curto { flex: 0 1 200px; }
+.filtros .campo-botao { flex: 0 0 auto; align-self: flex-end; }
 
 .campo { margin: 0 0 12px; border: 0; padding: 0; }
 .campo > label, .campo > legend {
@@ -119,6 +138,22 @@ th { background: #e4e7eb; font-size: 0.9rem; }
 td.numero, th.numero { text-align: right; }
 .texto-suave { color: var(--cor-texto-suave); font-size: 0.9rem; }
 
+/* ---------- Etiquetas de status (ícone + texto, não só cor) ---------- */
+.etiqueta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.etiqueta.perigo  { color: var(--cor-erro);    background: var(--cor-erro-fundo); }
+.etiqueta.atencao { color: var(--cor-alerta);  background: var(--cor-alerta-fundo); }
+.etiqueta.entrada { color: var(--cor-sucesso); background: var(--cor-sucesso-fundo); }
+.etiqueta.saida   { color: var(--cor-primaria); background: #eef4fb; }
+.linha-perigo td { background: #fff8f7; }
+
 /* ---------- Mensagens ---------- */
 .aviso, .estado {
   padding: 12px 14px;
@@ -143,3 +178,41 @@ dialog {
 dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
 .info-lote { margin: 0 0 16px; color: var(--cor-texto-suave); }
 .acoes { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------- Celular: cada linha da tabela vira um card ---------- */
+@media (max-width: 720px) {
+  .tabela-responsiva,
+  .tabela-responsiva tbody,
+  .tabela-responsiva tr,
+  .tabela-responsiva td { display: block; width: 100%; }
+
+  .tabela-responsiva { border: 0; background: transparent; }
+  .tabela-responsiva thead { display: none; }
+
+  .tabela-responsiva tr {
+    background: #fff;
+    border: 1px solid var(--cor-borda);
+    border-radius: var(--raio);
+    margin-bottom: 12px;
+    padding: 6px 0;
+  }
+  .tabela-responsiva td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+    border-bottom: 0;
+    padding: 6px 12px;
+  }
+  /* rótulo da coluna antes do valor, vindo do atributo data-rotulo */
+  .tabela-responsiva td::before {
+    content: attr(data-rotulo);
+    font-weight: 600;
+    color: var(--cor-texto-suave);
+    text-align: left;
+  }
+  .tabela-responsiva td[data-rotulo="Ações"]::before { content: none; }
+  .tabela-responsiva td[data-rotulo="Ações"] .botao { width: 100%; padding: 10px; }
+
+  .topo h1 { font-size: 1.2rem; }
+}

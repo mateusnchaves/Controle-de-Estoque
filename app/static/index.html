@@ -8,8 +8,13 @@
 </head>
 <body>
   <header class="topo">
-    <div class="container">
+    <div class="container topo-conteudo">
       <h1>Controle de Estoque</h1>
+      <nav aria-label="Seções">
+        <a href="#estoque">Estoque</a>
+        <a href="#alertas">Alertas</a>
+        <a href="#historico">Histórico</a>
+      </nav>
     </div>
   </header>
 
@@ -34,6 +39,32 @@
       </form>
 
       <div id="lista-estoque" aria-live="polite"></div>
+    </section>
+
+    <section id="alertas" aria-labelledby="titulo-alertas">
+      <h2 id="titulo-alertas">Alertas</h2>
+
+      <h3>Lotes vencidos ou perto do vencimento</h3>
+      <form id="form-vencimento" class="filtros" novalidate>
+        <div class="campo campo-curto">
+          <label for="dias">Vencendo em até (dias)</label>
+          <input id="dias" name="dias" type="number" min="1" max="3650" step="1" value="90" inputmode="numeric">
+        </div>
+        <div class="campo campo-botao">
+          <button type="submit" class="botao">Atualizar</button>
+        </div>
+      </form>
+      <div id="lista-vencimento" aria-live="polite"></div>
+
+      <h3>Produtos abaixo do estoque mínimo</h3>
+      <p class="texto-suave">Saldo total = soma dos lotes do produto em todos os locais.</p>
+      <div id="lista-minimo" aria-live="polite"></div>
+    </section>
+
+    <section id="historico" aria-labelledby="titulo-historico">
+      <h2 id="titulo-historico">Histórico de movimentações</h2>
+      <p class="texto-suave">Últimas 100 movimentações, da mais recente para a mais antiga.</p>
+      <div id="lista-historico" aria-live="polite"></div>
     </section>
   </main>
 
