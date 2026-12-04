@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle de Estoque — Day Pharma</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="container">
+      <h1>Controle de Estoque</h1>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Mensagens gerais (sucesso/erro) lidas por leitores de tela -->
+    <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+
+    <section id="estoque" aria-labelledby="titulo-estoque">
+      <h2 id="titulo-estoque">Estoque</h2>
+
+      <form id="form-filtros" class="filtros" role="search">
+        <div class="campo">
+          <label for="busca">Buscar por nome, código ou lote</label>
+          <input id="busca" name="busca" type="search" placeholder="Ex.: dipirona, MED-002, AMX-A2402" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="filtro-local">Local</label>
+          <select id="filtro-local" name="local">
+            <option value="">Todos os locais</option>
+          </select>
+        </div>
+      </form>
+
+      <div id="lista-estoque" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <dialog id="dialogo-movimentacao" aria-labelledby="titulo-dialogo">
+    <form id="form-movimentacao" novalidate>
+      <h2 id="titulo-dialogo">Registrar movimentação</h2>
+      <p id="info-lote" class="info-lote"></p>
+
+      <fieldset class="campo">
+        <legend>Tipo</legend>
+        <label class="opcao"><input type="radio" name="tipo" value="ENTRADA"> Entrada</label>
+        <label class="opcao"><input type="radio" name="tipo" value="SAIDA"> Saída</label>
+      </fieldset>
+
+      <div class="campo">
+        <label for="quantidade">Quantidade</label>
+        <input id="quantidade" name="quantidade" type="number" min="1" step="1" inputmode="numeric" required>
+      </div>
+
+      <div class="campo">
+        <label for="observacao">Observação (opcional)</label>
+        <input id="observacao" name="observacao" type="text" maxlength="200">
+      </div>
+
+      <p id="erro-movimentacao" class="erro" role="alert" aria-live="assertive"></p>
+
+      <div class="acoes">
+        <button type="button" class="botao secundario" id="cancelar-movimentacao">Cancelar</button>
+        <button type="submit" class="botao">Registrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>

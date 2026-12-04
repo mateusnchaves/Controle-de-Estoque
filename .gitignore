@@ -10,6 +10,7 @@ __pycache__/
 # Editores e sistema
 .vscode/
 .idea/
+.claude/
 .DS_Store
 Thumbs.db
 .env

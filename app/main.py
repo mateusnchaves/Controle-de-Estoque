@@ -2,8 +2,10 @@
 
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Query
+from fastapi.staticfiles import StaticFiles
 
 from app import estoque
 from app.database import iniciar_banco, obter_conexao
@@ -95,3 +97,7 @@ def alertas_vencimento(
 def alertas_estoque_minimo(conexao: sqlite3.Connection = Depends(obter_conexao)):
     """Produtos cujo saldo somado em todos os locais está abaixo do estoque mínimo."""
     return estoque.alertas_estoque_minimo(conexao)
+
+
+# Front-end (HTML/CSS/JS). Montado por último para não encobrir as rotas da API.
+app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True), name="front")
