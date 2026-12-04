@@ -64,6 +64,15 @@ def conectar(caminho: str | Path | None = None) -> sqlite3.Connection:
     return conexao
 
 
+def obter_conexao():
+    """Dependência do FastAPI: uma conexão por requisição, fechada ao final."""
+    conexao = conectar()
+    try:
+        yield conexao
+    finally:
+        conexao.close()
+
+
 def _ler_json(nome: str, pasta: Path) -> list[dict]:
     with open(pasta / nome, encoding="utf-8") as arquivo:
         return json.load(arquivo)
