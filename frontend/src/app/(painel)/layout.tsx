@@ -6,7 +6,7 @@ import { Topo } from "@/components/layout/Topo";
 import { useSessao } from "@/lib/sessao";
 
 /** Área logada: só mostra o conteúdo para quem tem sessão; senão, manda para o login. */
-export default function LayoutPainel({ children }: LayoutProps<"/">) {
+export default function LayoutPainel({ children }: { children: React.ReactNode }) {
   const { status } = useSessao();
   const router = useRouter();
 

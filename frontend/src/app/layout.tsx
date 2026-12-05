@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   description: "Controle de estoque por produto, lote e local.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={atkinson.variable}>
       <body className="min-h-screen">
