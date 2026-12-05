@@ -113,6 +113,7 @@ def registrar_movimentacao(
     tipo: str,
     quantidade: int,
     observacao: str = "",
+    usuario: str = "sistema",
 ) -> dict:
     """Registra uma entrada ou saída e atualiza o saldo do lote na mesma transação.
 
@@ -140,9 +141,9 @@ def registrar_movimentacao(
             raise SaldoInsuficiente(disponivel=lote["quantidade"], solicitado=quantidade)
 
         cursor = conexao.execute(
-            "INSERT INTO movimentacoes (lote_id, tipo, quantidade, data, observacao) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (lote_id, tipo, quantidade, agora_utc(), observacao.strip()),
+            "INSERT INTO movimentacoes (lote_id, tipo, quantidade, data, observacao, usuario) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (lote_id, tipo, quantidade, agora_utc(), observacao.strip(), usuario),
         )
         movimentacao_id = cursor.lastrowid
 
@@ -152,7 +153,7 @@ def registrar_movimentacao(
 _SELECT_MOVIMENTACAO = """
     SELECT m.id, m.lote_id, l.lote, l.local, p.codigo AS produto_codigo,
            p.nome AS produto_nome, m.tipo, m.quantidade, m.data, m.observacao,
-           l.quantidade AS saldo_atual_lote
+           m.usuario, l.quantidade AS saldo_atual_lote
     FROM movimentacoes m
     JOIN lotes l    ON l.id = m.lote_id
     JOIN produtos p ON p.id = l.produto_id

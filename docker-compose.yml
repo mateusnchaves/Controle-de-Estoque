@@ -3,6 +3,8 @@ services:
     build: .
     ports:
       - "8000:8000"
+    env_file:
+      - .env          # senhas e chave do login (copie de .env.example)
     environment:
       ESTOQUE_DB: /data/estoque.db
     volumes:

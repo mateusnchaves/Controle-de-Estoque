@@ -43,6 +43,7 @@ class Movimentacao(BaseModel):
     quantidade: int
     data: str
     observacao: str
+    usuario: str  # login de quem registrou ("carga inicial" para os dados do arquivo)
     saldo_atual_lote: int
 
 
@@ -90,6 +91,23 @@ class ProdutoAbaixoDoMinimo(BaseModel):
     estoque_minimo: int
     saldo_total: int
     falta: int
+
+
+class Credenciais(BaseModel):
+    login: str = Field(min_length=1, examples=["operador"])
+    senha: str = Field(min_length=1, examples=["sua-senha"])
+
+
+class Usuario(BaseModel):
+    login: str
+    nome: str
+    papel: Literal["operador", "consulta"]
+
+
+class Sessao(BaseModel):
+    token: str
+    tipo: str = "bearer"
+    usuario: Usuario
 
 
 class Erro(BaseModel):

@@ -9,6 +9,8 @@ from app.estoque import LoteNaoEncontrado, PeriodoInvalido, SaldoInsuficiente
 
 MENSAGENS_POR_CAMPO = {
     "lote_id": "Selecione um lote válido.",
+    "login": "Informe o usuário.",
+    "senha": "Informe a senha.",
     "tipo": "Informe o tipo da movimentação: ENTRADA ou SAIDA.",
     "quantidade": "A quantidade deve ser um número inteiro maior que zero.",
     "observacao": "A observação pode ter no máximo 200 caracteres.",
@@ -36,7 +38,7 @@ async def erro_de_validacao(request: Request, exc: RequestValidationError):
         campos.setdefault(campo, MENSAGENS_POR_CAMPO.get(campo, "Valor inválido."))
 
     if campos.keys() == {"body"}:  # corpo ausente ou não é um objeto
-        return _resposta(400, "Envie os dados da movimentação em JSON.")
+        return _resposta(400, "Envie os dados da requisição em JSON.")
 
     primeira_mensagem = next(iter(campos.values()))
     return _resposta(422, primeira_mensagem, campos)

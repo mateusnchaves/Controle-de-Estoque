@@ -1,15 +1,12 @@
 """Conexão com o SQLite, criação das tabelas e carga inicial a partir de dados/."""
 
 import json
-import os
 import sqlite3
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
-PASTA_DADOS = RAIZ / "dados"
-CAMINHO_BANCO = Path(os.getenv("ESTOQUE_DB", RAIZ / "estoque.db"))
+from app.config import CAMINHO_BANCO, PASTA_DADOS
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS produtos (
@@ -36,7 +33,16 @@ CREATE TABLE IF NOT EXISTS movimentacoes (
     tipo       TEXT    NOT NULL CHECK (tipo IN ('ENTRADA', 'SAIDA')),
     quantidade INTEGER NOT NULL CHECK (quantidade > 0),
     data       TEXT    NOT NULL,              -- ISO 8601 em UTC
-    observacao TEXT    NOT NULL DEFAULT ''
+    observacao TEXT    NOT NULL DEFAULT '',
+    usuario    TEXT    NOT NULL DEFAULT 'carga inicial'  -- quem registrou
+);
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id         INTEGER PRIMARY KEY,
+    login      TEXT    NOT NULL UNIQUE,
+    nome       TEXT    NOT NULL,
+    papel      TEXT    NOT NULL CHECK (papel IN ('operador', 'consulta')),
+    senha_hash TEXT    NOT NULL              -- scrypt; a senha nunca é gravada
 );
 
 CREATE INDEX IF NOT EXISTS idx_movimentacoes_lote ON movimentacoes (lote_id);
@@ -119,12 +125,24 @@ def popular_se_vazio(conexao: sqlite3.Connection, pasta: Path = PASTA_DADOS) -> 
         )
 
 
+def _adicionar_coluna_usuario(conexao: sqlite3.Connection) -> None:
+    """Migração simples para bancos criados antes do login existir."""
+    colunas = {coluna["name"] for coluna in conexao.execute("PRAGMA table_info(movimentacoes)")}
+    if "usuario" not in colunas:
+        conexao.execute(
+            "ALTER TABLE movimentacoes ADD COLUMN usuario TEXT NOT NULL DEFAULT 'carga inicial'"
+        )
+
+
 def iniciar_banco(caminho: str | Path | None = None) -> None:
-    """Cria as tabelas (se não existirem) e faz a carga inicial (se o banco estiver vazio)."""
+    """Cria as tabelas, faz a carga inicial (se o banco estiver vazio) e os usuários de demonstração."""
+    from app.auth import criar_usuarios_demo  # import aqui para evitar import circular
     Path(caminho or CAMINHO_BANCO).parent.mkdir(parents=True, exist_ok=True)
     conexao = conectar(caminho)
     try:
         conexao.executescript(SCHEMA)
+        _adicionar_coluna_usuario(conexao)
         popular_se_vazio(conexao)
+        criar_usuarios_demo(conexao)
     finally:
         conexao.close()
