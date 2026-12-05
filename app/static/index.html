@@ -55,15 +55,13 @@
       <h1 id="titulo-alertas" tabindex="-1">Alertas</h1>
 
       <h2>Vencimento</h2>
-      <form id="form-vencimento" class="filtros filtros-linha" novalidate>
-        <div class="campo campo-dias">
-          <label for="dias">Mostrar lotes que vencem em até</label>
-          <div class="com-sufixo">
-            <input id="dias" name="dias" type="number" min="1" max="3650" step="1" value="90" inputmode="numeric" aria-describedby="sufixo-dias">
-            <span id="sufixo-dias">dias</span>
-          </div>
+      <form id="form-vencimento" class="form-prazo" novalidate>
+        <label for="dias">Mostrar lotes que vencem em até</label>
+        <div class="com-sufixo">
+          <input id="dias" name="dias" type="number" min="1" max="3650" step="1" value="90" inputmode="numeric" aria-describedby="sufixo-dias">
+          <span id="sufixo-dias">dias</span>
+          <button type="submit" class="botao">Atualizar</button>
         </div>
-        <button type="submit" class="botao">Atualizar</button>
       </form>
       <div id="lista-vencimento"></div>
 

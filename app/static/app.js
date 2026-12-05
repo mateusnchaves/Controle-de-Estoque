@@ -195,16 +195,24 @@ async function carregarEstoque() {
   }
 }
 
+/** Local e validade juntos: viram colunas no computador e uma linha só no card do celular. */
+function detalhesDoLote(lote) {
+  return `
+    <span class="lote-detalhes">
+      <span class="lote-local"><span class="rot">Local: </span>${esc(formatarLocal(lote.local))}</span>
+      <span class="lote-validade"><span class="rot">Validade: </span>${formatarData(lote.validade)}</span>
+    </span>`;
+}
+
 function linhaDeLote(lote, produto) {
   const situacao = situacaoDoLote(lote);
   return `
     <li class="lote" data-lote="${lote.id}">
       <span class="tarja ${situacao.classe}" aria-hidden="true"></span>
       <span class="lote-cod"><span class="rot">Lote </span>${esc(lote.lote)}</span>
-      <span class="lote-local"><span class="rot">Local: </span>${esc(formatarLocal(lote.local))}</span>
-      <span class="lote-validade"><span class="rot">Validade: </span>${formatarData(lote.validade)}</span>
+      ${detalhesDoLote(lote)}
       <span class="lote-status">${pilula(situacao)}</span>
-      <span class="lote-qtd"><span class="rot visualmente-oculto">Quantidade: </span>${lote.quantidade}</span>
+      <span class="lote-qtd"><span class="visualmente-oculto">Quantidade: </span>${lote.quantidade}</span>
       <button type="button" class="botao botao-contorno botao-pequeno" data-movimentar="${lote.id}">
         Movimentar<span class="visualmente-oculto"> lote ${esc(lote.lote)} de ${esc(produto.nome)}</span>
       </button>
@@ -271,10 +279,9 @@ async function carregarVencimento() {
               <span class="tarja ${situacao.classe}" aria-hidden="true"></span>
               <span class="lote-produto">${esc(lote.produto_nome)}<small>${esc(lote.produto_codigo)}</small></span>
               <span class="lote-cod"><span class="rot">Lote </span>${esc(lote.lote)}</span>
-              <span class="lote-local"><span class="rot">Local: </span>${esc(formatarLocal(lote.local))}</span>
-              <span class="lote-validade"><span class="rot">Validade: </span>${formatarData(lote.validade)}</span>
+              ${detalhesDoLote(lote)}
               <span class="lote-status">${pilula(situacao)}</span>
-              <span class="lote-qtd"><span class="rot visualmente-oculto">Quantidade: </span>${lote.quantidade}</span>
+              <span class="lote-qtd"><span class="visualmente-oculto">Quantidade: </span>${lote.quantidade}</span>
             </li>`;
         }).join("")}
       </ul>`;
@@ -322,15 +329,13 @@ async function carregarHistorico() {
       return;
     }
     container.innerHTML = `
-      <table class="tabela-responsiva">
+      <table class="tabela-historico">
         <caption class="visualmente-oculto">Histórico de movimentações</caption>
         <thead>
           <tr>
             <th scope="col">Data</th>
             <th scope="col">Tipo</th>
-            <th scope="col">Produto</th>
-            <th scope="col">Lote</th>
-            <th scope="col">Local</th>
+            <th scope="col">Produto e lote</th>
             <th scope="col" class="numero">Quantidade</th>
             <th scope="col">Observação</th>
           </tr>
@@ -343,13 +348,11 @@ async function carregarHistorico() {
               : { classe: "saida", icone: "▼", texto: "Saída" };
             return `
               <tr>
-                <td data-rotulo="Data">${formatarDataHora(m.data)}</td>
-                <td data-rotulo="Tipo">${pilula(tipo)}</td>
-                <td data-rotulo="Produto">${esc(m.produto_nome)}</td>
-                <td data-rotulo="Lote">${esc(m.lote)}</td>
-                <td data-rotulo="Local">${esc(formatarLocal(m.local))}</td>
-                <td data-rotulo="Quantidade" class="numero">${entrada ? "+" : "−"}${m.quantidade}</td>
-                <td data-rotulo="Observação">${esc(m.observacao) || '<span class="texto-suave">Sem observação</span>'}</td>
+                <td class="h-data">${formatarDataHora(m.data)}</td>
+                <td class="h-tipo">${pilula(tipo)}</td>
+                <td class="h-produto">${esc(m.produto_nome)}<small>Lote ${esc(m.lote)} em ${esc(formatarLocal(m.local))}</small></td>
+                <td class="h-qtd numero">${entrada ? "+" : "−"}${m.quantidade}</td>
+                <td class="h-obs">${esc(m.observacao) || '<span class="texto-suave">Sem observação</span>'}</td>
               </tr>`;
           }).join("")}
         </tbody>

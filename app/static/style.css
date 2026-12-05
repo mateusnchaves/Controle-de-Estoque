@@ -40,7 +40,7 @@ body {
   background: var(--fundo);
 }
 
-.container { max-width: 980px; margin: 0 auto; padding-inline: 20px; }
+.container { max-width: 1120px; margin: 0 auto; padding-inline: 24px; }
 
 h1 { font-size: 1.8rem; line-height: 1.2; margin: 0 0 6px; }
 h2 { font-size: 1.25rem; line-height: 1.3; margin: 36px 0 12px; }
@@ -97,8 +97,6 @@ main { padding-top: 32px; padding-bottom: 64px; }
 .filtros { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 12px; }
 .filtros .campo { flex: 0 1 220px; margin: 0; }
 .filtros .campo-busca { flex: 1 1 320px; }
-.filtros-linha { align-items: flex-end; margin-bottom: 20px; }
-.filtros .campo-dias { flex: 0 0 auto; }
 
 .campo { margin: 0 0 16px; border: 0; padding: 0; min-width: 0; }
 .campo > label, .campo > legend { display: block; font-weight: 700; margin-bottom: 6px; }
@@ -113,7 +111,10 @@ input[type="search"], input[type="text"], input[type="number"], select {
   border-radius: var(--raio);
 }
 
+.form-prazo { margin-bottom: 20px; }
+.form-prazo > label { display: block; font-weight: 700; margin-bottom: 6px; }
 .com-sufixo { display: flex; align-items: center; gap: 10px; }
+.com-sufixo .botao { margin-left: 6px; }
 .com-sufixo input { width: 6.5rem; }
 
 .botao {
@@ -170,20 +171,6 @@ input[type="search"], input[type="text"], input[type="number"], select {
 /* =========================================================
    Produto (bloco) e lotes com tarja
    ========================================================= */
-.cabecalho-colunas,
-.lote {
-  display: grid;
-  grid-template-columns: 6px 8.5rem 8rem 7rem minmax(0, 1fr) 4.5rem auto;
-  column-gap: 16px;
-  align-items: center;
-}
-.cabecalho-colunas {
-  padding: 0 20px 6px 0;
-  font-size: 0.85rem;
-  color: var(--suave);
-}
-.cabecalho-colunas span:nth-child(6) { text-align: right; }
-
 .produto {
   background: var(--superficie);
   border: 1px solid var(--linha);
@@ -200,7 +187,7 @@ input[type="search"], input[type="text"], input[type="number"], select {
 .produto-meta { margin: 2px 0 0; display: flex; gap: 14px; color: var(--suave); font-size: 0.94rem; }
 
 /* Barra do estoque mínimo: preenchimento = saldo, traço = mínimo */
-.minimo { width: 250px; max-width: 100%; }
+.minimo { width: 260px; max-width: 100%; }
 .minimo p { margin: 0 0 6px; font-size: 0.94rem; color: var(--suave); }
 .minimo strong { color: var(--tinta); font-size: 1.05rem; }
 .falta { color: var(--vermelho-texto); font-weight: 700; }
@@ -209,9 +196,24 @@ input[type="search"], input[type="text"], input[type="number"], select {
 .barra.baixo i { background: var(--tarja-vencido); }
 .barra em { position: absolute; top: -4px; width: 2px; height: 16px; background: var(--tinta); }
 
+/* Linha do lote no computador: uma coluna para cada informação.
+   O cabeçalho de colunas usa a mesma grade para ficar alinhado. */
 .lotes { list-style: none; margin: 0; padding: 0; }
+.cabecalho-colunas,
+.lote {
+  display: grid;
+  /* a coluna do botão tem largura fixa para o cabeçalho (sem botão) ficar alinhado */
+  grid-template-columns: 6px minmax(7.5rem, 1fr) minmax(7rem, 1fr) 6.5rem minmax(10.5rem, 1.2fr) 3.5rem 7.5rem;
+  column-gap: 14px;
+  align-items: center;
+}
+.cabecalho-colunas { padding: 0 20px 6px 0; font-size: 0.85rem; color: var(--suave); }
+.cabecalho-colunas span:nth-child(6) { text-align: right; }
+.cabecalho-colunas span:nth-child(2) { padding-left: 8px; } /* alinha com o código do lote */
+
 .lote { padding-right: 20px; border-top: 1px solid var(--linha); min-height: 56px; }
-.lote > span { padding-block: 12px; }
+.lote > span, .lote-detalhes > span { padding-block: 12px; }
+.lote-detalhes { display: contents; } /* no computador, local e validade são colunas da grade */
 
 .lote > .tarja { align-self: stretch; padding: 0; }
 .tarja.ok       { background: var(--tarja-ok); }
@@ -220,6 +222,7 @@ input[type="search"], input[type="text"], input[type="number"], select {
 .tarja.zerado   { background: var(--tarja-zerado); }
 
 .lote-cod { font-weight: 700; padding-left: 8px; }
+.lote > .botao { justify-self: end; }
 .lote-qtd { text-align: right; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lote .rot { display: none; }
 
@@ -230,24 +233,29 @@ input[type="search"], input[type="text"], input[type="number"], select {
 
 /* Alertas de vencimento: mesma linha com tarja, com o produto na frente */
 .lista-lotes { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
-.lista-lotes .lote { grid-template-columns: 6px minmax(0, 1.6fr) 8rem 7rem 7rem minmax(0, 1.3fr) 4.5rem; }
+.lista-lotes .lote {
+  grid-template-columns: 6px minmax(10rem, 1.6fr) 7.5rem minmax(7rem, 1fr) 6.5rem minmax(10.5rem, 1.2fr) 3.5rem;
+}
 .lista-lotes .lote:first-child { border-top: 0; }
 .lote-produto { padding-left: 8px; }
-.lote-produto small { display: block; color: var(--suave); font-size: 0.85rem; }
+.lote-produto small { display: block; color: var(--suave); font-size: 0.85rem; font-weight: 400; }
+.lista-lotes .lote-cod { padding-left: 0; }
 
 /* Abaixo do mínimo */
 .lista-minimo .produto-cab { border-top: 1px solid var(--linha); }
 .lista-minimo .produto-cab:first-child { border-top: 0; }
 
 /* =========================================================
-   Histórico (tabela que vira cards no celular)
+   Histórico
    ========================================================= */
 table { width: 100%; border-collapse: collapse; background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
-th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--linha); vertical-align: middle; }
 th { font-size: 0.85rem; font-weight: 400; color: var(--suave); background: #F7FAFA; }
 tr:last-child td { border-bottom: 0; }
 td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
-td.numero { font-weight: 700; }
+td.numero { font-weight: 700; font-size: 1.05rem; }
+.h-data { white-space: nowrap; color: var(--suave); }
+.h-produto small { display: block; color: var(--suave); font-size: 0.85rem; }
 
 /* =========================================================
    Diálogo
@@ -283,59 +291,80 @@ dialog h2 { margin: 0 0 4px; }
 
 .acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 
+
+/* =========================================================
+   Telas médias (tablet / notebook pequeno): lote vira card compacto
+   ========================================================= */
+@media (max-width: 900px) {
+  .cabecalho-colunas { display: none; }
+
+  .lote,
+  .lista-lotes .lote {
+    grid-template-columns: 6px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tarja cod      qtd"
+      "tarja detalhes detalhes"
+      "tarja status   acao";
+    column-gap: 14px;
+    row-gap: 4px;
+    padding: 12px 16px 12px 0;
+  }
+  .lista-lotes .lote {
+    grid-template-areas:
+      "tarja produto  qtd"
+      "tarja cod      cod"
+      "tarja detalhes detalhes"
+      "tarja status   status";
+  }
+  .lote > span, .lote-detalhes > span { padding-block: 0; }
+  .lote > .tarja { grid-area: tarja; }
+  .lote-cod { grid-area: cod; padding-left: 0; }
+  .lote-produto { grid-area: produto; padding-left: 0; font-weight: 700; }
+  .lista-lotes .lote-cod { font-weight: 400; }
+  .lote-qtd { grid-area: qtd; }
+  .lote-detalhes { grid-area: detalhes; display: flex; flex-wrap: wrap; gap: 0 20px; }
+  .lote-status { grid-area: status; align-self: center; margin-top: 4px; }
+  .lote .botao { grid-area: acao; justify-self: end; margin-top: 4px; }
+  .lote .rot { display: inline; color: var(--suave); }
+}
+
 /* =========================================================
    Celular
    ========================================================= */
-@media (max-width: 760px) {
+@media (max-width: 720px) {
   .container { padding-inline: 16px; }
-  .filtros .campo { flex: 1 1 220px; }
   main { padding-top: 22px; }
   h1 { font-size: 1.5rem; }
+  h2 { margin-top: 28px; }
   .topo-conteudo { flex-direction: column; align-items: flex-start; padding-top: 12px; }
   .topo nav { gap: 0; margin-left: -12px; }
 
-  .cabecalho-colunas { display: none; }
+  .filtros .campo { flex: 1 1 100%; }
+  .produto-cab { padding: 14px 16px; }
   .minimo { width: 100%; }
 
-  /* Lote vira card: código + quantidade na 1ª linha, detalhes abaixo */
-  .lote,
-  .lista-lotes .lote {
-    grid-template-columns: 6px 1fr auto;
+  /* Histórico: cada movimentação vira um card de três linhas */
+  .tabela-historico, .tabela-historico tbody { display: block; border: 0; background: transparent; }
+  .tabela-historico thead { display: none; }
+  .tabela-historico tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "tarja cod     qtd"
-      "tarja local   local"
-      "tarja validade validade"
-      "tarja status  status"
-      "tarja acao    acao";
-    column-gap: 14px;
-    padding: 12px 16px 14px 0;
+      "tipo    data"
+      "produto qtd"
+      "obs     obs";
+    gap: 4px 12px;
+    background: var(--superficie);
+    border: 1px solid var(--linha);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-bottom: 10px;
   }
-  .lote > span { padding-block: 0; }
-  .tarja { grid-area: tarja; }
-  .lote-cod, .lote-produto { grid-area: cod; padding-left: 0; }
-  .lote-qtd { grid-area: qtd; }
-  .lote-local { grid-area: local; }
-  .lote-validade { grid-area: validade; }
-  .lote-status { grid-area: status; margin-top: 6px; }
-  .lote .botao { grid-area: acao; margin-top: 10px; width: 100%; padding: 9px; }
-  .lote .rot { display: inline; color: var(--suave); }
-
-  /* Alertas: produto ocupa a 1ª linha e o código do lote desce */
-  .lista-lotes .lote {
-    grid-template-areas:
-      "tarja cod     qtd"
-      "tarja lote    lote"
-      "tarja local   local"
-      "tarja validade validade"
-      "tarja status  status";
-  }
-  .lista-lotes .lote-cod { grid-area: lote; font-weight: 400; }
-
-  /* Histórico: cada linha vira um card */
-  .tabela-responsiva, .tabela-responsiva tbody, .tabela-responsiva tr, .tabela-responsiva td { display: block; width: 100%; }
-  .tabela-responsiva { border: 0; background: transparent; }
-  .tabela-responsiva thead { display: none; }
-  .tabela-responsiva tr { background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px; margin-bottom: 12px; padding: 6px 0; }
-  .tabela-responsiva td { display: flex; justify-content: space-between; gap: 12px; text-align: right; border: 0; padding: 5px 16px; }
-  .tabela-responsiva td::before { content: attr(data-rotulo); color: var(--suave); font-weight: 400; text-align: left; }
+  .tabela-historico td { padding: 0; border: 0; }
+  .h-tipo { grid-area: tipo; }
+  .h-data { grid-area: data; text-align: right; font-size: 0.9rem; }
+  .h-produto { grid-area: produto; font-weight: 700; }
+  .h-produto small { font-weight: 400; }
+  .h-qtd { grid-area: qtd; align-self: start; }
+  .h-obs { grid-area: obs; font-size: 0.94rem; color: var(--suave); }
 }
