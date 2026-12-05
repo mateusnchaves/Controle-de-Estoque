@@ -1,10 +1,14 @@
-# Ambiente Python
+# Segredos locais (copie de .env.example)
+.env
+
+# Build e dependências (cada projeto também tem o próprio .gitignore)
+backend/target/
+frontend/node_modules/
+frontend/.next/
+
+# Restos da versão anterior em Python (ver tag v1-python)
 .venv/
 __pycache__/
-*.pyc
-.pytest_cache/
-
-# Banco de dados local (é recriado a partir de dados/)
 *.db
 
 # Editores e sistema
@@ -13,4 +17,3 @@ __pycache__/
 .claude/
 .DS_Store
 Thumbs.db
-.env

@@ -1,15 +1,59 @@
+# Sobe tudo: MySQL + API Java (Spring Boot) + front-end (Next.js).
+#   cp .env.example .env   (e troque as senhas)
+#   docker compose up --build
+# Front-end: http://localhost:3000   API: http://localhost:8080   Swagger: http://localhost:8080/docs
+
 services:
-  app:
-    build: .
-    ports:
-      - "8000:8000"
-    env_file:
-      - .env          # senhas e chave do login (copie de .env.example)
+  mysql:
+    image: mysql:8.4
     environment:
-      ESTOQUE_DB: /data/estoque.db
+      MYSQL_DATABASE: estoque
+      MYSQL_USER: estoque
+      MYSQL_PASSWORD: ${DB_SENHA:?defina DB_SENHA no .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_SENHA:?defina DB_ROOT_SENHA no .env}
+    # utf8mb4_0900_ai_ci: comparações sem diferenciar maiúsculas nem acentos (usado na busca)
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
     volumes:
-      - banco:/data   # o banco sobrevive a reinícios do container
+      - mysql-dados:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build: ./backend
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/estoque?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      DB_USUARIO: estoque
+      DB_SENHA: ${DB_SENHA}
+      ESTOQUE_SENHA_OPERADOR: ${ESTOQUE_SENHA_OPERADOR:?defina ESTOQUE_SENHA_OPERADOR no .env}
+      ESTOQUE_SENHA_CONSULTA: ${ESTOQUE_SENHA_CONSULTA:?defina ESTOQUE_SENHA_CONSULTA no .env}
+      ESTOQUE_JWT_SEGREDO: ${ESTOQUE_JWT_SEGREDO:?defina ESTOQUE_JWT_SEGREDO no .env}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      # a imagem do JRE não tem curl: confere se a porta já aceita conexões
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        API_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  banco:
+  mysql-dados:

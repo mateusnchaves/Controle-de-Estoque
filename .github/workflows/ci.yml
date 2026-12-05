@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    name: Back-end (testes com MySQL real)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Testcontainers sobe um MySQL 8.4 no Docker do próprio runner
+      - name: Testes
+        run: chmod +x mvnw && ./mvnw -B verify
+
+  frontend:
+    name: Front-end (lint, tipos e build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  sistema:
+    name: Sistema completo (docker compose)
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir MySQL + API + front-end
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+      - name: Teste de fumaça pelo front-end (que encaminha /api para o Java)
+        run: |
+          set -e
+          URL=http://localhost:3000
+          curl -fs $URL/login > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' $URL/api/produtos)" = "401"
+          TOKEN=$(curl -fs -X POST $URL/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"login": "operador", "senha": "troque-esta-senha"}' | jq -r .token)
+          test "$(curl -fs $URL/api/produtos -H "Authorization: Bearer $TOKEN" | jq length)" = "6"
+          # saída maior que o saldo: 409 e mensagem clara
+          RESPOSTA=$(curl -s -w '\n%{http_code}' -X POST $URL/api/movimentacoes \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d '{"loteId": 102, "tipo": "SAIDA", "quantidade": 999}')
+          echo "$RESPOSTA"
+          test "$(echo "$RESPOSTA" | tail -n1)" = "409"
+      - name: Logs (se algo falhar)
+        if: failure()
+        run: docker compose logs
