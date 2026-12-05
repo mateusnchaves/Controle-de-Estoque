@@ -20,8 +20,19 @@ Funciona no computador (tabelas) e no celular (cards).
 | **SQLite com `sqlite3` puro** | Não precisa instalar servidor de banco. Com 3 tabelas, o SQL escrito à mão fica claro e mostra exatamente o que acontece (transação, `CHECK`, `UPDATE` condicional). |
 | **HTML + CSS + JavaScript puro** | Sem build nem framework. O próprio FastAPI serve os arquivos, então **um único comando sobe tudo**. |
 | **pytest** | Testes das regras de negócio contra um banco SQLite novo a cada teste. |
+| **Docker** | Sobe a aplicação com um comando, sem instalar Python. O banco fica num volume e sobrevive a reinícios. |
 
 ## Como rodar
+
+### Com Docker (mais simples)
+
+```bash
+docker compose up --build
+```
+
+Abra http://127.0.0.1:8000. O banco fica no volume `banco`. Para voltar aos dados iniciais, rode `docker compose down -v` e suba de novo.
+
+### Sem Docker
 
 Pré-requisito: **Python 3.10 ou superior**.
 
@@ -31,8 +42,8 @@ python -m venv .venv
 .venv\Scripts\activate        # Windows
 source .venv/bin/activate     # Linux / macOS
 
-# 2. Instalar as dependências
-pip install -r requirements.txt
+# 2. Instalar as dependências (o -dev inclui as de teste)
+pip install -r requirements-dev.txt
 
 # 3. Subir a aplicação
 uvicorn app.main:app --reload
@@ -46,7 +57,12 @@ Depois é só abrir:
 Na primeira execução, o arquivo `estoque.db` é criado e preenchido com os dados de `dados/`.
 Para voltar ao estado inicial, apague o `estoque.db` e suba a aplicação de novo.
 
-Não há variáveis de ambiente obrigatórias. Existe só uma opcional, `ESTOQUE_DB`, que define outro caminho para o arquivo do banco.
+Variáveis de ambiente (todas opcionais):
+
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `ESTOQUE_DB` | Caminho do arquivo do banco | `estoque.db` na raiz (no Docker: `/data/estoque.db`) |
+| `PORT` | Porta do servidor, só no Docker (serviços de hospedagem definem sozinhos) | `8000` |
 
 ### Testes
 
@@ -76,6 +92,7 @@ app/
 └── static/       # index.html, style.css, app.js
 dados/            # carga inicial (JSON fornecido no desafio)
 tests/            # testes com pytest
+Dockerfile, docker-compose.yml
 ```
 
 ## Banco de dados
@@ -177,7 +194,6 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 ## O que eu faria a seguir com mais tempo
 
 - **Login e permissões**: um perfil operador, que movimenta, e um perfil consulta, só leitura.
-- **Docker** e **deploy online**.
 - **Cadastro de novos lotes** e **transferência entre locais**.
 - **FEFO**: sugerir na saída o lote que vence primeiro.
 - Tirar lotes vencidos do saldo do estoque mínimo, ou mostrar as duas visões.

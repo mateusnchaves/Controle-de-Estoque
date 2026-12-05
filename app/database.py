@@ -121,6 +121,7 @@ def popular_se_vazio(conexao: sqlite3.Connection, pasta: Path = PASTA_DADOS) -> 
 
 def iniciar_banco(caminho: str | Path | None = None) -> None:
     """Cria as tabelas (se não existirem) e faz a carga inicial (se o banco estiver vazio)."""
+    Path(caminho or CAMINHO_BANCO).parent.mkdir(parents=True, exist_ok=True)
     conexao = conectar(caminho)
     try:
         conexao.executescript(SCHEMA)

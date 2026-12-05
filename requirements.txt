@@ -1,7 +1,3 @@
 fastapi==0.165.1
 uvicorn==0.55.0
-tzdata==2026.6  # fusos horários (America/Sao_Paulo) no Windows
-
-# testes
-pytest==9.2.0
-httpx==0.29.0
+tzdata==2026.6  # fusos horários (America/Sao_Paulo) no Windows e em imagens slim

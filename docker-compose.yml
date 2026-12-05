@@ -1,0 +1,13 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      ESTOQUE_DB: /data/estoque.db
+    volumes:
+      - banco:/data   # o banco sobrevive a reinícios do container
+    restart: unless-stopped
+
+volumes:
+  banco:
