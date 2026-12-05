@@ -7,18 +7,29 @@ const PRAZO_PADRAO = 90; // dias; o mesmo padrão da API de alertas
 // Utilitários
 // =========================================================
 
+// Sessão: o token fica no sessionStorage (some ao fechar a aba).
+const CHAVE_TOKEN = "estoque.token";
+const sessao = { token: sessionStorage.getItem(CHAVE_TOKEN), usuario: null };
+
+function podeMovimentar() {
+  return sessao.usuario?.papel === "operador";
+}
+
 /** Chama a API e devolve o JSON. Em caso de erro, lança a mensagem que veio da API. */
 async function api(caminho, opcoes = {}) {
+  const cabecalhos = { "Content-Type": "application/json" };
+  if (sessao.token) cabecalhos.Authorization = `Bearer ${sessao.token}`;
   let resposta;
   try {
-    resposta = await fetch(caminho, {
-      headers: { "Content-Type": "application/json" },
-      ...opcoes,
-    });
+    resposta = await fetch(caminho, { ...opcoes, headers: cabecalhos });
   } catch {
     throw new Error(MENSAGEM_GENERICA);
   }
   const corpo = await resposta.json().catch(() => null);
+  if (resposta.status === 401 && caminho !== "/api/auth/login") {
+    // token ausente, expirado ou inválido: volta para o login explicando o motivo
+    encerrarSessao(corpo?.erro || "Faça login para continuar.");
+  }
   if (!resposta.ok) {
     throw new Error(corpo?.erro || MENSAGEM_GENERICA);
   }
@@ -59,7 +70,7 @@ function plural(n, singular, pluralTexto) {
 
 function mostrarAviso(texto, tipo = "sucesso") {
   const aviso = document.getElementById("aviso");
-  aviso.className = `aviso ${tipo}`;
+  aviso.className = texto ? `aviso ${tipo}` : "aviso";
   aviso.textContent = texto;
 }
 
@@ -112,6 +123,16 @@ function blocoMinimo(produto) {
 const SECOES = ["estoque", "alertas", "historico"];
 
 function mostrarSecao(moverFoco) {
+  const logado = Boolean(sessao.usuario);
+  document.querySelector(".topo nav").hidden = !logado;
+  document.getElementById("usuario-topo").hidden = !logado;
+  document.getElementById("secao-login").hidden = logado;
+  if (!logado) {
+    for (const id of SECOES) document.getElementById(`secao-${id}`).hidden = true;
+    if (moverFoco) document.getElementById("titulo-login").focus();
+    return;
+  }
+
   const atual = SECOES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "estoque";
   for (const id of SECOES) {
     document.getElementById(`secao-${id}`).hidden = id !== atual;
@@ -134,6 +155,7 @@ const lotesPorId = new Map(); // usado pelo diálogo para saber o saldo do lote
 
 async function carregarLocais() {
   const select = document.getElementById("filtro-local");
+  select.length = 1; // mantém só "Todos os locais" (evita duplicar ao entrar de novo)
   try {
     for (const local of await api("/api/locais")) {
       select.add(new Option(formatarLocal(local), local));
@@ -211,9 +233,10 @@ function linhaDeLote(lote, produto) {
       ${detalhesDoLote(lote)}
       <span class="lote-status">${pilula(situacao)}</span>
       <span class="lote-qtd"><span class="visualmente-oculto">Quantidade: </span>${lote.quantidade}</span>
+      ${podeMovimentar() ? `
       <button type="button" class="botao botao-contorno botao-pequeno" data-movimentar="${lote.id}">
         Movimentar<span class="visualmente-oculto"> lote ${esc(lote.lote)} de ${esc(produto.nome)}</span>
-      </button>
+      </button>` : ""}
     </li>`;
 }
 
@@ -341,7 +364,7 @@ function linhaDoHistorico(m) {
       <td class="h-tipo">${pilula(tipo)}</td>
       <td class="h-produto">${esc(m.produto_nome)}<small>Lote ${esc(m.lote)} em ${esc(formatarLocal(m.local))}</small></td>
       <td class="h-qtd numero">${entrada ? "+" : "−"}${m.quantidade}</td>
-      <td class="h-obs">${esc(m.observacao) || '<span class="texto-suave">Sem observação</span>'}</td>
+      <td class="h-obs">${esc(m.observacao) || '<span class="texto-suave">Sem observação</span>'}<small>por ${esc(m.usuario)}</small></td>
     </tr>`;
 }
 
@@ -552,7 +575,85 @@ formMovimentacao.addEventListener("submit", enviarMovimentacao);
 formMovimentacao.addEventListener("input", atualizarPrevia);
 document.getElementById("cancelar-movimentacao").addEventListener("click", () => dialogo.close());
 
+// =========================================================
+// Login e sessão
+// =========================================================
+
+function mostrarUsuario() {
+  document.getElementById("usuario-nome").textContent = sessao.usuario.nome;
+  document.getElementById("usuario-papel").textContent =
+    sessao.usuario.papel === "operador" ? "Operador" : "Consulta";
+  document.getElementById("aviso-perfil").hidden = podeMovimentar();
+}
+
+/** Depois de um login válido: mostra o usuário e carrega os dados. */
+async function entrar(usuario, token) {
+  sessao.usuario = usuario;
+  if (token) {
+    sessao.token = token;
+    sessionStorage.setItem(CHAVE_TOKEN, token);
+  }
+  mostrarUsuario();
+  mostrarSecao(true);
+  carregarLocais();
+  await recarregarTudo();
+}
+
+function encerrarSessao(mensagem) {
+  const estavaLogado = Boolean(sessao.usuario);
+  sessao.token = null;
+  sessao.usuario = null;
+  sessionStorage.removeItem(CHAVE_TOKEN);
+  if (dialogo.open) dialogo.close();
+  mostrarSecao(true);
+  if (estavaLogado || mensagem) mostrarAviso(mensagem || "Você saiu.", mensagem ? "erro" : "sucesso");
+}
+
+document.getElementById("form-login").addEventListener("submit", async (evento) => {
+  evento.preventDefault();
+  const form = evento.target;
+  const erro = document.getElementById("erro-login");
+  const dados = new FormData(form);
+  const login = String(dados.get("login")).trim();
+  const senha = String(dados.get("senha"));
+  if (!login || !senha) {
+    erro.textContent = !login ? "Informe o usuário." : "Informe a senha.";
+    return;
+  }
+  const botao = form.querySelector('button[type="submit"]');
+  botao.disabled = true;
+  erro.textContent = "";
+  try {
+    const resposta = await api("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ login, senha }),
+    });
+    form.reset();
+    mostrarAviso(""); // limpa avisos da sessão anterior
+    await entrar(resposta.usuario, resposta.token);
+  } catch (falha) {
+    erro.textContent = falha.message;
+    form.querySelector("#login-senha").select();
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+document.getElementById("sair").addEventListener("click", () => encerrarSessao());
+
 window.addEventListener("hashchange", () => mostrarSecao(true));
-mostrarSecao(false);
-carregarLocais();
-recarregarTudo();
+
+/** Ao abrir a página: se já existe um token desta aba, confere se ainda vale. */
+async function iniciar() {
+  if (!sessao.token) {
+    mostrarSecao(false);
+    return;
+  }
+  try {
+    await entrar(await api("/api/auth/eu"));
+  } catch {
+    // api() já voltou para o login com a mensagem certa
+  }
+}
+
+iniciar();

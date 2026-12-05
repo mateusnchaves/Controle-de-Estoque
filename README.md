@@ -9,7 +9,8 @@ Com ela é possível:
 - ver alertas de lotes vencidos ou perto do vencimento;
 - ver os produtos abaixo do estoque mínimo;
 - consultar o histórico de movimentações, com filtros por produto/lote, tipo e período;
-- acompanhar indicadores: unidades em estoque, lotes, alertas e saídas dos últimos 30 dias.
+- acompanhar indicadores: unidades em estoque, lotes, alertas e saídas dos últimos 30 dias;
+- entrar com login: o perfil **operador** registra movimentações e o perfil **consulta** só visualiza.
 
 Funciona no computador (tabelas) e no celular (cards).
 
@@ -22,8 +23,17 @@ Funciona no computador (tabelas) e no celular (cards).
 | **HTML + CSS + JavaScript puro** | Sem build nem framework. O próprio FastAPI serve os arquivos, então **um único comando sobe tudo**. |
 | **pytest** | Testes das regras de negócio contra um banco SQLite novo a cada teste. |
 | **Docker** | Sobe a aplicação com um comando, sem instalar Python. O banco fica num volume e sobrevive a reinícios. |
+| **JWT (PyJWT) + scrypt** | Login sem estado no servidor: o token carrega o usuário e o papel. As senhas são guardadas com `scrypt` e sal, da própria biblioteca padrão do Python. |
 
 ## Como rodar
+
+Antes de tudo, crie o arquivo `.env` a partir do exemplo e troque as senhas:
+
+```bash
+cp .env.example .env        # Windows (PowerShell): Copy-Item .env.example .env
+```
+
+O `.env` está no `.gitignore`: senhas e chaves nunca vão para o repositório.
 
 ### Com Docker (mais simples)
 
@@ -58,10 +68,24 @@ Depois é só abrir:
 Na primeira execução, o arquivo `estoque.db` é criado e preenchido com os dados de `dados/`.
 Para voltar ao estado inicial, apague o `estoque.db` e suba a aplicação de novo.
 
-Variáveis de ambiente (todas opcionais):
+### Usuários de demonstração
+
+São criados ao iniciar a aplicação, com as senhas do `.env`:
+
+| Usuário | Papel | Pode |
+|---|---|---|
+| `operador` | operador | ver tudo e registrar entradas e saídas |
+| `consulta` | consulta | só ver (o botão Movimentar não aparece, e a API responde 403) |
+
+Se mudar uma senha no `.env`, basta reiniciar a aplicação.
+
+### Variáveis de ambiente
 
 | Variável | Para quê | Padrão |
 |---|---|---|
+| `ESTOQUE_SENHA_OPERADOR` | Senha do usuário `operador` | sem senha, o usuário não é criado |
+| `ESTOQUE_SENHA_CONSULTA` | Senha do usuário `consulta` | sem senha, o usuário não é criado |
+| `ESTOQUE_JWT_SEGREDO` | Chave que assina os tokens | uma chave temporária, e os logins caem a cada reinício |
 | `ESTOQUE_DB` | Caminho do arquivo do banco | `estoque.db` na raiz (no Docker: `/data/estoque.db`) |
 | `PORT` | Porta do servidor, só no Docker (serviços de hospedagem definem sozinhos) | `8000` |
 
@@ -80,13 +104,16 @@ Os testes cobrem:
 - tipo obrigatório e lote inexistente (404);
 - alertas de vencimento (com data fixa) e de estoque mínimo com os dados iniciais;
 - busca, filtro e consistência da carga: a soma das movimentações de cada lote bate com a quantidade dele;
-- filtros do histórico (tipo, produto/lote, período no fuso de São Paulo, período invertido → 400), paginação e indicadores.
+- filtros do histórico (tipo, produto/lote, período no fuso de São Paulo, período invertido → 400), paginação e indicadores;
+- autenticação: toda rota da API sem login → 401, token expirado ou adulterado → 401, senha errada → 401, perfil consulta tentando movimentar → 403 sem mudar o saldo, quem registrou fica no histórico e a senha nunca é gravada em texto.
 
 ## Estrutura
 
 ```
 app/
 ├── main.py       # rotas da API e arquivos estáticos
+├── auth.py       # login: senhas (scrypt), tokens JWT e papéis
+├── config.py     # variáveis de ambiente e leitura do .env
 ├── database.py   # conexão, criação das tabelas e carga inicial
 ├── estoque.py    # regras de negócio e consultas
 ├── schemas.py    # modelos Pydantic (entrada e respostas)
@@ -103,6 +130,7 @@ Dockerfile, docker-compose.yml
 erDiagram
     produtos ||--o{ lotes : possui
     lotes ||--o{ movimentacoes : registra
+    usuarios ||--o{ movimentacoes : "registra (pelo login)"
     produtos {
         int id PK
         text codigo UK
@@ -125,6 +153,14 @@ erDiagram
         int quantidade "CHECK > 0"
         text data "UTC"
         text observacao
+        text usuario "login de quem registrou"
+    }
+    usuarios {
+        int id PK
+        text login UK
+        text nome
+        text papel "operador ou consulta"
+        text senha_hash "scrypt + sal"
     }
 ```
 
@@ -132,11 +168,15 @@ Um mesmo lote não pode se repetir no mesmo local para o mesmo produto: `UNIQUE 
 
 ## Endpoints principais
 
+Todas as rotas `/api` exigem o cabeçalho `Authorization: Bearer <token>`, exceto o login. No `/docs`, faça o login, copie o `token` e cole no botão **Authorize**.
+
 | Método | Rota | O que faz |
 |---|---|---|
+| POST | `/api/auth/login` | `{"login": "operador", "senha": "..."}` → `{token, tipo, usuario}`. O token vale 8 horas. |
+| GET | `/api/auth/eu` | Usuário dono do token (nome e papel). |
 | GET | `/api/produtos?busca=&local=` | Produtos com seus lotes. A busca olha nome, código e lote e ignora maiúsculas e acentos. Cada produto traz `saldo_total` (todos os locais) e cada lote traz `dias_para_vencer`. |
 | GET | `/api/locais` | Locais existentes, para o filtro. |
-| POST | `/api/movimentacoes` | Registra entrada ou saída: `{"lote_id": 102, "tipo": "SAIDA", "quantidade": 5, "observacao": "..."}` |
+| POST | `/api/movimentacoes` | Registra entrada ou saída (só operador): `{"lote_id": 102, "tipo": "SAIDA", "quantidade": 5, "observacao": "..."}` |
 | GET | `/api/movimentacoes?busca=&tipo=&de=&ate=&limite=20&deslocamento=0` | Histórico, do mais recente ao mais antigo, paginado: `{itens, total, limite, deslocamento}`. As datas (`AAAA-MM-DD`) contam dias inteiros no fuso de São Paulo. |
 | GET | `/api/indicadores` | Unidades em estoque, lotes com saldo, locais, vencidos, vencendo em 90 dias, abaixo do mínimo e saídas dos últimos 30 dias. |
 | GET | `/api/alertas/vencimento?dias=90` | `vencidos` e `a_vencer`, ordenados pela validade. |
@@ -153,6 +193,8 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 | Código | Quando |
 |---|---|
 | 400 | JSON mal formado ou período invertido no histórico |
+| 401 | Sem login, senha errada, sessão expirada ou token inválido |
+| 403 | Perfil de consulta tentando registrar movimentação |
 | 404 | Lote não encontrado |
 | 409 | Saldo insuficiente |
 | 422 | Dados inválidos |
@@ -172,7 +214,12 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
   - Um lote que vence hoje ainda não conta como vencido.
   - Lotes com saldo zero não geram alerta.
 - **Entrada só em lote existente.** O cadastro de lote novo ficou fora do escopo.
-- **Histórico imutável.** Não existem rotas para editar ou apagar movimentações.
+- **Histórico imutável.** Não existem rotas para editar ou apagar movimentações. Cada uma grava quem a registrou; as da carga aparecem como "carga inicial".
+- **Login.**
+  - O token JWT (HS256) vale 8 horas e carrega o login, o nome e o papel. O servidor não guarda sessões.
+  - A tela guarda o token no `sessionStorage`: ele some ao fechar a aba. Se o token expira, a tela volta para o login explicando o motivo.
+  - Senha errada e usuário inexistente recebem a mesma mensagem, para não revelar quais usuários existem.
+  - A página e o `/docs` são públicos; os dados (`/api`) não.
 
 ### Interface
 
@@ -196,7 +243,7 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 
 ## O que eu faria a seguir com mais tempo
 
-- **Login e permissões**: um perfil operador, que movimenta, e um perfil consulta, só leitura.
+- **Gestão de usuários** pela tela (hoje só existem os dois de demonstração) e limite de tentativas de login.
 - **Cadastro de novos lotes** e **transferência entre locais**.
 - **FEFO**: sugerir na saída o lote que vence primeiro.
 - Tirar lotes vencidos do saldo do estoque mínimo, ou mostrar as duas visões.

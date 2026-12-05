@@ -16,11 +16,16 @@
   <header class="topo">
     <div class="container topo-conteudo">
       <p class="marca">Controle de Estoque</p>
-      <nav aria-label="Seções">
+      <nav aria-label="Seções" hidden>
         <a href="#estoque">Estoque</a>
         <a href="#alertas">Alertas</a>
         <a href="#historico">Histórico</a>
       </nav>
+      <div id="usuario-topo" class="usuario-topo" hidden>
+        <span id="usuario-nome" class="usuario-nome"></span>
+        <span id="usuario-papel" class="papel"></span>
+        <button type="button" id="sair" class="botao-sair">Sair</button>
+      </div>
     </div>
   </header>
 
@@ -28,8 +33,30 @@
     <!-- Mensagens de sucesso/erro, lidas por leitores de tela -->
     <div id="aviso" class="aviso" role="status" aria-live="polite"></div>
 
+    <!-- ============ Login ============ -->
+    <section id="secao-login" class="login" aria-labelledby="titulo-login" hidden>
+      <h1 id="titulo-login" tabindex="-1">Entrar</h1>
+      <p class="texto-suave">
+        Use um dos usuários de demonstração: <strong>operador</strong>, que registra entradas e
+        saídas, ou <strong>consulta</strong>, que só visualiza. As senhas ficam no arquivo
+        <code>.env</code> (veja o README).
+      </p>
+      <form id="form-login" novalidate>
+        <div class="campo">
+          <label for="login-usuario">Usuário</label>
+          <input id="login-usuario" name="login" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="campo">
+          <label for="login-senha">Senha</label>
+          <input id="login-senha" name="senha" type="password" autocomplete="current-password" required>
+        </div>
+        <p id="erro-login" class="erro" role="alert"></p>
+        <button type="submit" class="botao botao-largo">Entrar</button>
+      </form>
+    </section>
+
     <!-- ============ Estoque ============ -->
-    <section id="secao-estoque" class="secao" aria-labelledby="titulo-estoque">
+    <section id="secao-estoque" class="secao" aria-labelledby="titulo-estoque" hidden>
       <h1 id="titulo-estoque" tabindex="-1">Estoque</h1>
       <div id="indicadores" class="indicadores-area" aria-label="Indicadores do estoque"></div>
 
@@ -46,6 +73,9 @@
         </div>
       </form>
 
+      <p id="aviso-perfil" class="aviso-perfil" hidden>
+        <span aria-hidden="true">👁︎</span> Você está no perfil de consulta: pode ver tudo, mas só um operador registra movimentações.
+      </p>
       <p id="resumo-busca" class="texto-suave" role="status" aria-live="polite"></p>
       <div id="lista-estoque"></div>
     </section>

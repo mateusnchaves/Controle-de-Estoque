@@ -65,12 +65,30 @@ h1:focus { outline: none; }
    ========================================================= */
 .topo { background: var(--pinho); color: #FFFFFF; }
 .topo-conteudo {
-  display: flex; flex-wrap: wrap; align-items: center;
-  justify-content: space-between; gap: 4px 28px; min-height: 64px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "marca nav usuario";
+  align-items: center; column-gap: 28px; min-height: 64px;
 }
+.marca { grid-area: marca; }
+.topo nav { grid-area: nav; justify-self: end; }
+
+.usuario-topo { grid-area: usuario; display: flex; align-items: center; gap: 10px; font-size: 0.94rem; }
+.usuario-topo[hidden] { display: none; }
+.usuario-nome { color: var(--pinho-claro); }
+.papel {
+  padding: 1px 10px; border-radius: 999px;
+  border: 1px solid #7FD1B9; color: #FFFFFF; font-size: 0.85rem; font-weight: 700;
+}
+.botao-sair {
+  font: inherit; color: #FFFFFF; background: transparent; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.45); border-radius: var(--raio); padding: 4px 12px;
+}
+.botao-sair:hover { background: rgba(255, 255, 255, 0.12); }
 .marca { margin: 0; font-weight: 700; font-size: 1.15rem; }
 
 .topo nav { display: flex; gap: 6px; align-self: stretch; }
+.topo nav[hidden] { display: none; }
 .topo nav a {
   display: flex; align-items: center;
   padding: 0 12px;
@@ -113,6 +131,21 @@ main { padding-top: 32px; padding-bottom: 64px; }
 .indicadores .alerta span { text-decoration: underline; text-underline-offset: 3px; }
 .indicadores .alerta a:hover { background: #F7FAFA; }
 
+/* Login */
+.login { max-width: 420px; margin: 24px auto 0; }
+.login form {
+  background: var(--superficie); border: 1px solid var(--linha); border-radius: 12px;
+  padding: 24px; margin-top: 18px;
+}
+.login code { background: var(--verde-acao-fundo); padding: 1px 6px; border-radius: 4px; }
+.botao-largo { width: 100%; padding: 11px; }
+
+/* Aviso do perfil de consulta (texto + ícone, não só cor) */
+.aviso-perfil {
+  margin: 0 0 12px; padding: 10px 14px; border-radius: var(--raio);
+  background: var(--verde-acao-fundo); color: var(--verde-acao-escuro); font-size: 0.94rem;
+}
+
 /* =========================================================
    Formulários e botões
    ========================================================= */
@@ -126,7 +159,7 @@ main { padding-top: 32px; padding-bottom: 64px; }
 .campo { margin: 0 0 16px; border: 0; padding: 0; min-width: 0; }
 .campo > label, .campo > legend { display: block; font-weight: 700; margin-bottom: 6px; }
 
-input[type="search"], input[type="text"], input[type="number"], input[type="date"], select {
+input[type="search"], input[type="text"], input[type="password"], input[type="number"], input[type="date"], select {
   width: 100%;
   padding: 10px 14px;
   font: inherit;
@@ -281,7 +314,7 @@ tr:last-child td { border-bottom: 0; }
 td.numero, th.numero { text-align: right; font-variant-numeric: tabular-nums; }
 td.numero { font-weight: 700; font-size: 1.05rem; }
 .h-data { white-space: nowrap; color: var(--suave); }
-.h-produto small { display: block; color: var(--suave); font-size: 0.85rem; }
+.h-produto small, .h-obs small { display: block; color: var(--suave); font-size: 0.85rem; }
 
 /* =========================================================
    Diálogo
@@ -365,8 +398,13 @@ dialog h2 { margin: 0 0 4px; }
   main { padding-top: 22px; }
   h1 { font-size: 1.5rem; }
   h2 { margin-top: 28px; }
-  .topo-conteudo { flex-direction: column; align-items: flex-start; padding-top: 12px; }
-  .topo nav { gap: 0; margin-left: -12px; }
+  .topo-conteudo {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "marca usuario" "nav nav";
+    padding-top: 10px; row-gap: 4px;
+  }
+  .topo nav { gap: 0; margin-left: -12px; justify-self: start; }
+  .usuario-nome { display: none; } /* no celular fica só o papel e o Sair */
 
   .filtros .campo { flex: 1 1 100%; }
   .filtros .campo-curto { flex: 1 1 calc(50% - 8px); }
