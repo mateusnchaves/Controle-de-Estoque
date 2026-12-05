@@ -1,6 +1,7 @@
 package com.desafio.estoque.repository;
 
 import com.desafio.estoque.domain.Lote;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -30,6 +31,18 @@ public interface LoteRepository extends JpaRepository<Lote, Long>, JpaSpecificat
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update Lote l set l.quantidade = l.quantidade + :quantidade where l.id = :loteId")
     int creditar(Long loteId, int quantidade);
+
+    /** Lotes com saldo cuja validade é até a data informada (vencidos e vencendo). */
+    @EntityGraph(attributePaths = "produto")
+    List<Lote> findByQuantidadeGreaterThanAndValidadeLessThanEqual(int quantidade, LocalDate validade, Sort ordem);
+
+    long countByQuantidadeGreaterThan(int quantidade);
+
+    @Query("select coalesce(sum(l.quantidade), 0) from Lote l")
+    long somarUnidades();
+
+    @Query("select count(distinct l.local) from Lote l")
+    long contarLocais();
 
     /** Saldo de cada produto somando todos os locais. */
     @Query("select l.produto.id as produtoId, sum(l.quantidade) as total from Lote l group by l.produto.id")
