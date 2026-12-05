@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/* Tokens visuais: verde-pinho no topo, verde-azulado nas ações e as cores das tarjas. */
+@theme {
+  --font-sans: var(--fonte-atkinson), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-pinho: #0f3d36;
+  --color-pinho-claro: #cfe6df;
+  --color-menta: #7fd1b9;
+
+  --color-acao: #0e6b6b;
+  --color-acao-escuro: #0a5050;
+  --color-acao-fundo: #ddefee;
+
+  --color-fundo: #f1f6f6;
+  --color-superficie: #ffffff;
+  --color-tinta: #16302f;
+  --color-suave: #56706f;
+  --color-linha: #d8e4e3;
+  --color-borda-campo: #b9cbca;
+
+  --color-tarja-ok: #3c8d5a;
+  --color-tarja-vencendo: #c98a12;
+  --color-tarja-vencido: #a3312f;
+  --color-tarja-zerado: #a9b8b7;
+
+  --color-ambar-texto: #7d5100;
+  --color-ambar-fundo: #fbf0d9;
+  --color-vermelho-texto: #a3312f;
+  --color-vermelho-fundo: #f8e3e2;
+  --color-verde-texto: #2c6b43;
+  --color-verde-fundo: #e3f2e8;
+}
+
+body {
+  @apply bg-fundo text-tinta antialiased;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+/* Foco sempre visível para quem navega pelo teclado */
+:focus-visible {
+  outline: 3px solid var(--color-acao);
+  outline-offset: 2px;
+}
+
+/* Confirma visualmente o lote que acabou de mudar */
+@keyframes destaque {
+  from { background-color: var(--color-verde-fundo); }
+  to { background-color: transparent; }
+}
+.destaque {
+  animation: destaque 2.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .destaque { animation: none; }
+}
