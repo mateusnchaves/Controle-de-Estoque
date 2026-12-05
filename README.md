@@ -8,7 +8,8 @@ Com ela é possível:
 - registrar entradas e saídas, sem nunca deixar o saldo negativo;
 - ver alertas de lotes vencidos ou perto do vencimento;
 - ver os produtos abaixo do estoque mínimo;
-- consultar o histórico de movimentações.
+- consultar o histórico de movimentações, com filtros por produto/lote, tipo e período;
+- acompanhar indicadores: unidades em estoque, lotes, alertas e saídas dos últimos 30 dias.
 
 Funciona no computador (tabelas) e no celular (cards).
 
@@ -78,7 +79,8 @@ Os testes cobrem:
 - quantidade zero, negativa, decimal ou em texto é recusada (422);
 - tipo obrigatório e lote inexistente (404);
 - alertas de vencimento (com data fixa) e de estoque mínimo com os dados iniciais;
-- busca, filtro e consistência da carga: a soma das movimentações de cada lote bate com a quantidade dele.
+- busca, filtro e consistência da carga: a soma das movimentações de cada lote bate com a quantidade dele;
+- filtros do histórico (tipo, produto/lote, período no fuso de São Paulo, período invertido → 400), paginação e indicadores.
 
 ## Estrutura
 
@@ -135,7 +137,8 @@ Um mesmo lote não pode se repetir no mesmo local para o mesmo produto: `UNIQUE 
 | GET | `/api/produtos?busca=&local=` | Produtos com seus lotes. A busca olha nome, código e lote e ignora maiúsculas e acentos. Cada produto traz `saldo_total` (todos os locais) e cada lote traz `dias_para_vencer`. |
 | GET | `/api/locais` | Locais existentes, para o filtro. |
 | POST | `/api/movimentacoes` | Registra entrada ou saída: `{"lote_id": 102, "tipo": "SAIDA", "quantidade": 5, "observacao": "..."}` |
-| GET | `/api/movimentacoes?lote_id=&limite=100` | Histórico, do mais recente ao mais antigo. |
+| GET | `/api/movimentacoes?busca=&tipo=&de=&ate=&limite=20&deslocamento=0` | Histórico, do mais recente ao mais antigo, paginado: `{itens, total, limite, deslocamento}`. As datas (`AAAA-MM-DD`) contam dias inteiros no fuso de São Paulo. |
+| GET | `/api/indicadores` | Unidades em estoque, lotes com saldo, locais, vencidos, vencendo em 90 dias, abaixo do mínimo e saídas dos últimos 30 dias. |
 | GET | `/api/alertas/vencimento?dias=90` | `vencidos` e `a_vencer`, ordenados pela validade. |
 | GET | `/api/alertas/estoque-minimo` | Produtos abaixo do mínimo, com saldo total, mínimo e quanto falta. |
 
@@ -149,7 +152,7 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 
 | Código | Quando |
 |---|---|
-| 400 | JSON mal formado |
+| 400 | JSON mal formado ou período invertido no histórico |
 | 404 | Lote não encontrado |
 | 409 | Saldo insuficiente |
 | 422 | Dados inválidos |
@@ -197,5 +200,4 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 - **Cadastro de novos lotes** e **transferência entre locais**.
 - **FEFO**: sugerir na saída o lote que vence primeiro.
 - Tirar lotes vencidos do saldo do estoque mínimo, ou mostrar as duas visões.
-- Paginação e filtros (por período e tipo) no histórico da tela.
 - Testes do front-end e integração contínua (CI) rodando o `pytest`.

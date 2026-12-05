@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.estoque import LoteNaoEncontrado, SaldoInsuficiente
+from app.estoque import LoteNaoEncontrado, PeriodoInvalido, SaldoInsuficiente
 
 MENSAGENS_POR_CAMPO = {
     "lote_id": "Selecione um lote válido.",
@@ -13,7 +13,10 @@ MENSAGENS_POR_CAMPO = {
     "quantidade": "A quantidade deve ser um número inteiro maior que zero.",
     "observacao": "A observação pode ter no máximo 200 caracteres.",
     "dias": "O prazo deve ser um número inteiro de dias entre 1 e 3650.",
-    "limite":"O limite deve ser um número inteiro entre 1 e 500.",
+    "limite": "O limite deve ser um número inteiro entre 1 e 100.",
+    "deslocamento": "O deslocamento deve ser um número inteiro maior ou igual a zero.",
+    "de": "Informe a data inicial no formato AAAA-MM-DD.",
+    "ate": "Informe a data final no formato AAAA-MM-DD.",
 }
 
 
@@ -52,6 +55,10 @@ async def saldo_insuficiente(request: Request, exc: SaldoInsuficiente):
     return _resposta(409, str(exc))
 
 
+async def periodo_invalido(request: Request, exc: PeriodoInvalido):
+    return _resposta(400, str(exc))
+
+
 async def erro_inesperado(request: Request, exc: Exception):
     # O detalhe técnico fica no log do servidor; o usuário recebe uma mensagem compreensível.
     return _resposta(500, "Ocorreu um erro inesperado no servidor. Tente novamente.")
@@ -63,3 +70,4 @@ def registrar_tratadores(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, erro_http)
     app.add_exception_handler(LoteNaoEncontrado, lote_nao_encontrado)
     app.add_exception_handler(SaldoInsuficiente, saldo_insuficiente)
+    app.add_exception_handler(PeriodoInvalido, periodo_invalido)

@@ -41,7 +41,7 @@ def test_saida_desconta_e_gera_historico(cliente, conexao):
     assert corpo["saldo_atual_lote"] == 13
     assert saldo(conexao) == 13
 
-    historico = cliente.get("/api/movimentacoes", params={"lote_id": LOTE}).json()
+    historico = cliente.get("/api/movimentacoes", params={"lote_id": LOTE}).json()["itens"]
     assert historico[0]["id"] == corpo["id"]  # mais recente primeiro
 
 
@@ -91,5 +91,5 @@ def test_json_invalido_retorna_400(cliente):
 
 
 def test_historico_vem_do_mais_recente_ao_mais_antigo(cliente):
-    datas = [m["data"] for m in cliente.get("/api/movimentacoes").json()]
+    datas = [m["data"] for m in cliente.get("/api/movimentacoes").json()["itens"]]
     assert datas == sorted(datas, reverse=True)

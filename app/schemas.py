@@ -46,6 +46,25 @@ class Movimentacao(BaseModel):
     saldo_atual_lote: int
 
 
+class PaginaMovimentacoes(BaseModel):
+    itens: list[Movimentacao]
+    total: int  # total de movimentações que atendem aos filtros
+    limite: int
+    deslocamento: int
+
+
+class Indicadores(BaseModel):
+    unidades_em_estoque: int
+    produtos: int
+    lotes_com_saldo: int
+    locais: int
+    lotes_vencidos: int
+    lotes_vencendo: int
+    prazo_vencimento_dias: int
+    produtos_abaixo_do_minimo: int
+    saidas_ultimos_30_dias: int
+
+
 class LoteVencendo(BaseModel):
     id: int
     lote: str

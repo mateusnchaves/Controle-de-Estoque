@@ -81,11 +81,6 @@ function situacaoDoLote(lote, prazo = PRAZO_PADRAO) {
   return { classe: "ok", icone: "✓", texto: "No prazo" };
 }
 
-/** ["a", "b", "c"] -> "a, b e c" */
-function juntarComE(partes) {
-  return partes.length <= 1 ? partes.join("") : `${partes.slice(0, -1).join(", ")} e ${partes.at(-1)}`;
-}
-
 function pilula(situacao) {
   return `<span class="pilula ${situacao.classe}"><span aria-hidden="true">${situacao.icone}</span>${esc(situacao.texto)}</span>`;
 }
@@ -148,28 +143,31 @@ async function carregarLocais() {
   }
 }
 
-async function carregarResumo() {
-  const resumo = document.getElementById("resumo-alertas");
+async function carregarIndicadores() {
+  const area = document.getElementById("indicadores");
   try {
-    const [vencimento, abaixo] = await Promise.all([
-      api(`/api/alertas/vencimento?dias=${PRAZO_PADRAO}`),
-      api("/api/alertas/estoque-minimo"),
-    ]);
-    const partes = [];
-    if (vencimento.vencidos.length) {
-      partes.push(`<a href="#alertas">${plural(vencimento.vencidos.length, "lote vencido", "lotes vencidos")}</a>`);
-    }
-    if (vencimento.a_vencer.length) {
-      partes.push(`<a href="#alertas">${plural(vencimento.a_vencer.length, "lote vence", "lotes vencem")} nos próximos ${PRAZO_PADRAO} dias</a>`);
-    }
-    if (abaixo.length) {
-      partes.push(`<a href="#alertas">${plural(abaixo.length, "produto está", "produtos estão")} abaixo do mínimo</a>`);
-    }
-    resumo.innerHTML = partes.length
-      ? `Atenção: ${juntarComE(partes)}.`
-      : "Nenhum alerta: todos os lotes estão no prazo e os produtos acima do mínimo.";
+    const i = await api("/api/indicadores");
+    // Cada indicador: número, rótulo e, quando pede atenção, o tom e o link para os alertas.
+    const itens = [
+      { numero: i.unidades_em_estoque.toLocaleString("pt-BR"), rotulo: "unidades em estoque" },
+      { numero: i.lotes_com_saldo, rotulo: `lotes com saldo em ${plural(i.locais, "local", "locais")}` },
+      { numero: i.lotes_vencidos, rotulo: i.lotes_vencidos === 1 ? "lote vencido" : "lotes vencidos", tom: "vencido" },
+      { numero: i.lotes_vencendo, rotulo: `${i.lotes_vencendo === 1 ? "lote vence" : "lotes vencem"} em ${i.prazo_vencimento_dias} dias`, tom: "vencendo" },
+      { numero: i.produtos_abaixo_do_minimo, rotulo: `${i.produtos_abaixo_do_minimo === 1 ? "produto" : "produtos"} abaixo do mínimo`, tom: "vencido" },
+      { numero: i.saidas_ultimos_30_dias, rotulo: "unidades saíram nos últimos 30 dias" },
+    ];
+    area.innerHTML = `
+      <ul class="indicadores">
+        ${itens.map((item) => {
+          const alerta = item.tom && item.numero > 0;
+          const conteudo = `<strong>${item.numero}</strong><span>${esc(item.rotulo)}</span>`;
+          return `<li class="${alerta ? `alerta ${item.tom}` : ""}">${
+            alerta ? `<a href="#alertas">${conteudo}</a>` : `<div>${conteudo}</div>`
+          }</li>`;
+        }).join("")}
+      </ul>`;
   } catch {
-    resumo.textContent = ""; // o resumo é um atalho; o erro aparece na seção de alertas
+    area.innerHTML = ""; // os indicadores são um resumo; os erros aparecem nas listas
   }
 }
 
@@ -319,46 +317,92 @@ async function carregarEstoqueMinimo() {
 // Histórico
 // =========================================================
 
-async function carregarHistorico() {
+const POR_PAGINA = 20;
+let historicoCarregado = 0; // quantas movimentações já estão na tela
+
+function filtrosDoHistorico() {
+  const dados = new FormData(document.getElementById("form-historico"));
+  const filtros = new URLSearchParams();
+  for (const campo of ["busca", "tipo", "de", "ate"]) {
+    const valor = String(dados.get(campo) || "").trim();
+    if (valor) filtros.set(campo, valor);
+  }
+  return filtros;
+}
+
+function linhaDoHistorico(m) {
+  const entrada = m.tipo === "ENTRADA";
+  const tipo = entrada
+    ? { classe: "entrada", icone: "▲", texto: "Entrada" }
+    : { classe: "saida", icone: "▼", texto: "Saída" };
+  return `
+    <tr>
+      <td class="h-data">${formatarDataHora(m.data)}</td>
+      <td class="h-tipo">${pilula(tipo)}</td>
+      <td class="h-produto">${esc(m.produto_nome)}<small>Lote ${esc(m.lote)} em ${esc(formatarLocal(m.local))}</small></td>
+      <td class="h-qtd numero">${entrada ? "+" : "−"}${m.quantidade}</td>
+      <td class="h-obs">${esc(m.observacao) || '<span class="texto-suave">Sem observação</span>'}</td>
+    </tr>`;
+}
+
+/** Carrega a primeira página (recomeçar = true) ou a próxima ("Carregar mais"). */
+async function carregarHistorico(recomecar = true) {
   const container = document.getElementById("lista-historico");
-  container.innerHTML = estado("Carregando histórico…");
+  const resumo = document.getElementById("resumo-historico");
+  const botaoMais = document.getElementById("carregar-mais");
+  const filtros = filtrosDoHistorico();
+
+  // Mesma regra do back-end, avisada antes de enviar.
+  if (filtros.get("de") && filtros.get("ate") && filtros.get("de") > filtros.get("ate")) {
+    container.innerHTML = estado("A data inicial deve ser anterior ou igual à data final.", "erro");
+    resumo.textContent = "";
+    botaoMais.hidden = true;
+    return;
+  }
+
+  if (recomecar) {
+    historicoCarregado = 0;
+    container.innerHTML = estado("Carregando histórico…");
+  }
+  filtros.set("limite", POR_PAGINA);
+  filtros.set("deslocamento", historicoCarregado);
+  botaoMais.disabled = true;
+
   try {
-    const movimentacoes = await api("/api/movimentacoes?limite=100");
-    if (movimentacoes.length === 0) {
-      container.innerHTML = estado("Nenhuma movimentação registrada ainda.");
+    const pagina = await api(`/api/movimentacoes?${filtros}`);
+    if (pagina.total === 0) {
+      container.innerHTML = estado("Nenhuma movimentação encontrada com esses filtros.");
+      resumo.textContent = "";
+      botaoMais.hidden = true;
       return;
     }
-    container.innerHTML = `
-      <table class="tabela-historico">
-        <caption class="visualmente-oculto">Histórico de movimentações</caption>
-        <thead>
-          <tr>
-            <th scope="col">Data</th>
-            <th scope="col">Tipo</th>
-            <th scope="col">Produto e lote</th>
-            <th scope="col" class="numero">Quantidade</th>
-            <th scope="col">Observação</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${movimentacoes.map((m) => {
-            const entrada = m.tipo === "ENTRADA";
-            const tipo = entrada
-              ? { classe: "entrada", icone: "▲", texto: "Entrada" }
-              : { classe: "saida", icone: "▼", texto: "Saída" };
-            return `
-              <tr>
-                <td class="h-data">${formatarDataHora(m.data)}</td>
-                <td class="h-tipo">${pilula(tipo)}</td>
-                <td class="h-produto">${esc(m.produto_nome)}<small>Lote ${esc(m.lote)} em ${esc(formatarLocal(m.local))}</small></td>
-                <td class="h-qtd numero">${entrada ? "+" : "−"}${m.quantidade}</td>
-                <td class="h-obs">${esc(m.observacao) || '<span class="texto-suave">Sem observação</span>'}</td>
-              </tr>`;
-          }).join("")}
-        </tbody>
-      </table>`;
+    const linhas = pagina.itens.map(linhaDoHistorico).join("");
+    if (recomecar) {
+      container.innerHTML = `
+        <table class="tabela-historico">
+          <caption class="visualmente-oculto">Histórico de movimentações</caption>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Produto e lote</th>
+              <th scope="col" class="numero">Quantidade</th>
+              <th scope="col">Observação</th>
+            </tr>
+          </thead>
+          <tbody>${linhas}</tbody>
+        </table>`;
+    } else {
+      container.querySelector("tbody").insertAdjacentHTML("beforeend", linhas);
+    }
+    historicoCarregado += pagina.itens.length;
+    resumo.textContent = `Mostrando ${historicoCarregado} de ${plural(pagina.total, "movimentação", "movimentações")}.`;
+    botaoMais.hidden = historicoCarregado >= pagina.total;
   } catch (erro) {
-    container.innerHTML = estado(erro.message, "erro");
+    if (recomecar) container.innerHTML = estado(erro.message, "erro");
+    else mostrarAviso(erro.message, "erro");
+  } finally {
+    botaoMais.disabled = false;
   }
 }
 
@@ -463,7 +507,7 @@ async function enviarMovimentacao(evento) {
 async function recarregarTudo() {
   await Promise.all([
     carregarEstoque(),
-    carregarResumo(),
+    carregarIndicadores(),
     carregarVencimento(),
     carregarEstoqueMinimo(),
     carregarHistorico(),
@@ -480,6 +524,20 @@ document.getElementById("form-filtros").addEventListener("submit", (evento) => {
   evento.preventDefault();
   carregarEstoque();
 });
+const formHistorico = document.getElementById("form-historico");
+let esperaHistorico;
+formHistorico.addEventListener("input", (evento) => {
+  clearTimeout(esperaHistorico);
+  // texto: espera parar de digitar; listas e datas: aplica na hora
+  esperaHistorico = setTimeout(() => carregarHistorico(), evento.target.type === "search" ? 300 : 0);
+});
+formHistorico.addEventListener("submit", (evento) => {
+  evento.preventDefault();
+  carregarHistorico();
+});
+formHistorico.addEventListener("reset", () => setTimeout(() => carregarHistorico(), 0));
+document.getElementById("carregar-mais").addEventListener("click", () => carregarHistorico(false));
+
 document.getElementById("form-vencimento").addEventListener("submit", (evento) => {
   evento.preventDefault();
   carregarVencimento();

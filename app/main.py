@@ -2,7 +2,9 @@
 
 import sqlite3
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Query
 from fastapi.staticfiles import StaticFiles
@@ -13,8 +15,10 @@ from app.erros import registrar_tratadores
 from app.schemas import (
     AlertasVencimento,
     Erro,
+    Indicadores,
     Movimentacao,
     NovaMovimentacao,
+    PaginaMovimentacoes,
     Produto,
     ProdutoAbaixoDoMinimo,
 )
@@ -72,14 +76,35 @@ def registrar_movimentacao(
     )
 
 
-@app.get("/api/movimentacoes", response_model=list[Movimentacao], tags=["Movimentações"])
+@app.get(
+    "/api/movimentacoes",
+    response_model=PaginaMovimentacoes,
+    tags=["Movimentações"],
+    responses={400: {"model": Erro, "description": "Período inválido"}},
+)
 def listar_movimentacoes(
     lote_id: int | None = Query(None, description="Filtra o histórico de um lote"),
-    limite: int = Query(100, ge=1, le=500),
+    tipo: Literal["ENTRADA", "SAIDA"] | None = Query(None),
+    busca: str | None = Query(None, description="Nome ou código do produto, ou código do lote"),
+    de: date | None = Query(None, description="Data inicial (AAAA-MM-DD), inclusive"),
+    ate: date | None = Query(None, description="Data final (AAAA-MM-DD), inclusive"),
+    limite: int = Query(20, ge=1, le=100),
+    deslocamento: int = Query(0, ge=0, description="Quantas movimentações pular (paginação)"),
     conexao: sqlite3.Connection = Depends(obter_conexao),
 ):
-    """Histórico de movimentações, da mais recente para a mais antiga."""
-    return estoque.listar_movimentacoes(conexao, lote_id=lote_id, limite=limite)
+    """Histórico de movimentações, da mais recente para a mais antiga, com filtros.
+
+    As datas consideram dias inteiros no fuso de São Paulo.
+    """
+    return estoque.listar_movimentacoes(
+        conexao, lote_id, tipo, busca, de, ate, limite=limite, deslocamento=deslocamento
+    )
+
+
+@app.get("/api/indicadores", response_model=Indicadores, tags=["Indicadores"])
+def indicadores(conexao: sqlite3.Connection = Depends(obter_conexao)):
+    """Números gerais do estoque: unidades, lotes, alertas e saídas dos últimos 30 dias."""
+    return estoque.indicadores(conexao)
 
 
 @app.get("/api/alertas/vencimento", response_model=AlertasVencimento, tags=["Alertas"])

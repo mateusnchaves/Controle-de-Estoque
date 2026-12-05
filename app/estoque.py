@@ -1,12 +1,13 @@
 """Regras de negócio e consultas do estoque. Funções simples que recebem a conexão."""
 
 import sqlite3
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.database import agora_utc, sem_acento
 
 FUSO = ZoneInfo("America/Sao_Paulo")
+PRAZO_VENCIMENTO = 90  # dias; padrão dos alertas de vencimento
 
 
 def hoje() -> date:
@@ -17,6 +18,11 @@ def hoje() -> date:
 class LoteNaoEncontrado(Exception):
     def __init__(self, lote_id: int):
         super().__init__(f"Lote {lote_id} não encontrado.")
+
+
+class PeriodoInvalido(Exception):
+    def __init__(self):
+        super().__init__("A data inicial deve ser anterior ou igual à data final.")
 
 
 class SaldoInsuficiente(Exception):
@@ -140,32 +146,84 @@ def registrar_movimentacao(
         )
         movimentacao_id = cursor.lastrowid
 
-    return listar_movimentacoes(conexao, movimentacao_id=movimentacao_id)[0]
+    return buscar_movimentacao(conexao, movimentacao_id)
+
+
+_SELECT_MOVIMENTACAO = """
+    SELECT m.id, m.lote_id, l.lote, l.local, p.codigo AS produto_codigo,
+           p.nome AS produto_nome, m.tipo, m.quantidade, m.data, m.observacao,
+           l.quantidade AS saldo_atual_lote
+    FROM movimentacoes m
+    JOIN lotes l    ON l.id = m.lote_id
+    JOIN produtos p ON p.id = l.produto_id
+"""
+
+
+def _inicio_do_dia_utc(dia: date) -> str:
+    """00:00 do dia em São Paulo, convertido para UTC no formato gravado no banco."""
+    inicio = datetime.combine(dia, time.min, tzinfo=FUSO).astimezone(timezone.utc)
+    return inicio.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def buscar_movimentacao(conexao: sqlite3.Connection, movimentacao_id: int) -> dict:
+    linha = conexao.execute(_SELECT_MOVIMENTACAO + "WHERE m.id = ?", (movimentacao_id,)).fetchone()
+    return dict(linha)
 
 
 def listar_movimentacoes(
     conexao: sqlite3.Connection,
     lote_id: int | None = None,
-    movimentacao_id: int | None = None,
-    limite: int = 100,
-) -> list[dict]:
-    """Histórico do mais recente ao mais antigo, com dados do lote e do produto."""
-    linhas = conexao.execute(
-        """
-        SELECT m.id, m.lote_id, l.lote, l.local, p.codigo AS produto_codigo,
-               p.nome AS produto_nome, m.tipo, m.quantidade, m.data, m.observacao,
-               l.quantidade AS saldo_atual_lote
-        FROM movimentacoes m
-        JOIN lotes l    ON l.id = m.lote_id
-        JOIN produtos p ON p.id = l.produto_id
+    tipo: str | None = None,
+    busca: str | None = None,
+    data_inicio: date | None = None,
+    data_fim: date | None = None,
+    limite: int = 20,
+    deslocamento: int = 0,
+) -> dict:
+    """Histórico do mais recente ao mais antigo, com filtros e paginação.
+
+    O período considera dias inteiros no fuso de São Paulo: `data_fim` entra por completo.
+    """
+    if data_inicio and data_fim and data_inicio > data_fim:
+        raise PeriodoInvalido()
+
+    filtros = r"""
         WHERE (:lote_id IS NULL OR m.lote_id = :lote_id)
-          AND (:mov_id  IS NULL OR m.id = :mov_id)
-        ORDER BY m.data DESC, m.id DESC
-        LIMIT :limite
-        """,
-        {"lote_id": lote_id, "mov_id": movimentacao_id, "limite": limite},
+          AND (:tipo    IS NULL OR m.tipo = :tipo)
+          AND (:busca   IS NULL
+               OR sem_acento(p.nome)   LIKE :busca ESCAPE '\'
+               OR sem_acento(p.codigo) LIKE :busca ESCAPE '\'
+               OR sem_acento(l.lote)   LIKE :busca ESCAPE '\')
+          AND (:de  IS NULL OR m.data >= :de)
+          AND (:ate IS NULL OR m.data <  :ate)
+    """
+    parametros = {
+        "lote_id": lote_id,
+        "tipo": tipo,
+        "busca": _padrao_like(busca) if busca else None,
+        "de": _inicio_do_dia_utc(data_inicio) if data_inicio else None,
+        "ate": _inicio_do_dia_utc(data_fim + timedelta(days=1)) if data_fim else None,
+        "limite": limite,
+        "deslocamento": deslocamento,
+    }
+
+    total = conexao.execute(
+        "SELECT COUNT(*) FROM movimentacoes m "
+        "JOIN lotes l ON l.id = m.lote_id JOIN produtos p ON p.id = l.produto_id" + filtros,
+        parametros,
+    ).fetchone()[0]
+    linhas = conexao.execute(
+        _SELECT_MOVIMENTACAO + filtros
+        + "ORDER BY m.data DESC, m.id DESC LIMIT :limite OFFSET :deslocamento",
+        parametros,
     ).fetchall()
-    return [dict(linha) for linha in linhas]
+
+    return {
+        "itens": [dict(linha) for linha in linhas],
+        "total": total,
+        "limite": limite,
+        "deslocamento": deslocamento,
+    }
 
 
 def alertas_vencimento(
@@ -219,3 +277,33 @@ def alertas_estoque_minimo(conexao: sqlite3.Connection) -> list[dict]:
         """
     ).fetchall()
     return [dict(linha) for linha in linhas]
+
+
+def indicadores(conexao: sqlite3.Connection, data_base: date | None = None) -> dict:
+    """Números do painel: estoque, alertas e saídas dos últimos 30 dias."""
+    data_base = data_base or hoje()
+    estoque = conexao.execute(
+        """
+        SELECT COALESCE(SUM(quantidade), 0)                   AS unidades,
+               COALESCE(SUM(CASE WHEN quantidade > 0 THEN 1 ELSE 0 END), 0) AS lotes_com_saldo,
+               COUNT(DISTINCT local)                          AS locais
+        FROM lotes
+        """
+    ).fetchone()
+    saidas = conexao.execute(
+        "SELECT COALESCE(SUM(quantidade), 0) FROM movimentacoes WHERE tipo = 'SAIDA' AND data >= ?",
+        (_inicio_do_dia_utc(data_base - timedelta(days=30)),),
+    ).fetchone()[0]
+    vencimento = alertas_vencimento(conexao, PRAZO_VENCIMENTO, data_base)
+
+    return {
+        "unidades_em_estoque": estoque["unidades"],
+        "produtos": conexao.execute("SELECT COUNT(*) FROM produtos").fetchone()[0],
+        "lotes_com_saldo": estoque["lotes_com_saldo"],
+        "locais": estoque["locais"],
+        "lotes_vencidos": len(vencimento["vencidos"]),
+        "lotes_vencendo": len(vencimento["a_vencer"]),
+        "prazo_vencimento_dias": PRAZO_VENCIMENTO,
+        "produtos_abaixo_do_minimo": len(alertas_estoque_minimo(conexao)),
+        "saidas_ultimos_30_dias": saidas,
+    }

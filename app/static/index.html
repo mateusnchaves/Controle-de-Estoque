@@ -31,7 +31,7 @@
     <!-- ============ Estoque ============ -->
     <section id="secao-estoque" class="secao" aria-labelledby="titulo-estoque">
       <h1 id="titulo-estoque" tabindex="-1">Estoque</h1>
-      <p id="resumo-alertas" class="resumo"></p>
+      <div id="indicadores" class="indicadores-area" aria-label="Indicadores do estoque"></div>
 
       <form id="form-filtros" class="filtros" role="search">
         <div class="campo campo-busca">
@@ -73,8 +73,39 @@
     <!-- ============ Histórico ============ -->
     <section id="secao-historico" class="secao" aria-labelledby="titulo-historico" hidden>
       <h1 id="titulo-historico" tabindex="-1">Histórico</h1>
-      <p class="texto-suave">As 100 movimentações mais recentes, da mais nova para a mais antiga.</p>
+      <p class="texto-suave">Da movimentação mais recente para a mais antiga.</p>
+
+      <form id="form-historico" class="filtros" role="search" novalidate>
+        <div class="campo campo-busca">
+          <label for="historico-busca">Produto ou lote</label>
+          <input id="historico-busca" name="busca" type="search" placeholder="Ex.: dipirona, PAR-C2312" autocomplete="off">
+        </div>
+        <div class="campo campo-curto campo-tipo">
+          <label for="historico-tipo">Tipo</label>
+          <select id="historico-tipo" name="tipo">
+            <option value="">Todos</option>
+            <option value="ENTRADA">Só entradas</option>
+            <option value="SAIDA">Só saídas</option>
+          </select>
+        </div>
+        <div class="campo campo-curto">
+          <label for="historico-de">De</label>
+          <input id="historico-de" name="de" type="date">
+        </div>
+        <div class="campo campo-curto">
+          <label for="historico-ate">Até</label>
+          <input id="historico-ate" name="ate" type="date">
+        </div>
+        <div class="campo campo-acao">
+          <button type="reset" class="botao botao-contorno">Limpar filtros</button>
+        </div>
+      </form>
+
+      <p id="resumo-historico" class="texto-suave" role="status" aria-live="polite"></p>
       <div id="lista-historico"></div>
+      <div class="carregar-mais">
+        <button type="button" id="carregar-mais" class="botao botao-contorno" hidden>Carregar mais</button>
+      </div>
     </section>
   </main>
 
