@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
-export const estiloCampo =
-  "w-full rounded-[10px] border border-borda-campo bg-superficie px-3.5 py-2.5 text-tinta";
+/** Aparência padrão dos campos (sem largura: quem usa decide). */
+export const estiloCampo = "rounded-[10px] border border-borda-campo bg-superficie px-3.5 py-2.5 text-tinta";
 
 type Rotulo = { rotulo: ReactNode; id: string; className?: string };
 
@@ -12,7 +12,7 @@ export function Campo({ rotulo, id, className = "", ...props }: Rotulo & InputHT
       <label htmlFor={id} className="mb-1.5 block font-bold">
         {rotulo}
       </label>
-      <input id={id} className={estiloCampo} {...props} />
+      <input id={id} className={`w-full ${estiloCampo}`} {...props} />
     </div>
   );
 }
@@ -29,7 +29,7 @@ export function CampoSelecao({
       <label htmlFor={id} className="mb-1.5 block font-bold">
         {rotulo}
       </label>
-      <select id={id} className={estiloCampo} {...props}>
+      <select id={id} className={`w-full ${estiloCampo}`} {...props}>
         {children}
       </select>
     </div>
