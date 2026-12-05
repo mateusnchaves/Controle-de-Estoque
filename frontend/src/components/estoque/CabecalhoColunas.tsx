@@ -1,11 +1,9 @@
-import { GRADE_LOTE } from "./LinhaLote";
-
-/** Títulos das colunas, só no computador (no celular cada lote é um card com rótulos). */
+/** Títulos das colunas dos lotes, só no computador (no celular cada lote é um card com rótulos). */
 export function CabecalhoColunas() {
   return (
-    <div aria-hidden="true" className={`hidden pb-1.5 pr-5 text-[0.85rem] text-suave lg:grid lg:gap-x-3.5 ${GRADE_LOTE}`}>
+    <div aria-hidden="true" className="cabecalho-lote">
       <span />
-      <span className="pl-2">Lote</span>
+      <span>Lote</span>
       <span>Local</span>
       <span>Validade</span>
       <span>Situação</span>

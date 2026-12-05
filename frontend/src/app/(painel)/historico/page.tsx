@@ -1,60 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { FILTRO_VAZIO, FiltrosHistorico, type ValoresFiltro } from "@/components/historico/FiltrosHistorico";
 import { TabelaHistorico } from "@/components/historico/TabelaHistorico";
 import { Botao } from "@/components/ui/Botao";
 import { EstadoLista } from "@/components/ui/EstadoLista";
 import { useAtraso } from "@/hooks/useAtraso";
-import { useConsulta } from "@/hooks/useConsulta";
 import { api, ErroApi } from "@/lib/api";
 import { plural } from "@/lib/formatos";
 import { validarPeriodo } from "@/lib/validacao";
-import type { Movimentacao } from "@/types/api";
+import type { Movimentacao, Pagina } from "@/types/api";
 
 const POR_PAGINA = 20;
+
+/** Estado da lista: os itens já carregados, o total e em que página estamos. */
+type Estado = {
+  itens: Movimentacao[];
+  total: number;
+  pagina: number;
+  situacao: "carregando" | "pronto" | "carregandoMais" | "erro";
+  erro: string | null;
+};
+
+type Acao =
+  | { tipo: "buscou"; resposta: Pagina<Movimentacao> } // primeira página de um filtro novo
+  | { tipo: "carregouMais"; resposta: Pagina<Movimentacao> } // próxima página, somada à lista
+  | { tipo: "pediuMais" }
+  | { tipo: "falhou"; mensagem: string };
+
+const INICIAL: Estado = { itens: [], total: 0, pagina: 0, situacao: "carregando", erro: null };
+
+function reduzir(estado: Estado, acao: Acao): Estado {
+  switch (acao.tipo) {
+    case "buscou":
+      return { itens: acao.resposta.itens, total: acao.resposta.total, pagina: 0, situacao: "pronto", erro: null };
+    case "pediuMais":
+      return { ...estado, situacao: "carregandoMais", erro: null };
+    case "carregouMais":
+      return {
+        ...estado,
+        itens: [...estado.itens, ...acao.resposta.itens],
+        pagina: acao.resposta.pagina,
+        situacao: "pronto",
+      };
+    case "falhou":
+      return { ...estado, situacao: "erro", erro: acao.mensagem };
+  }
+}
+
+function mensagemDe(falha: unknown) {
+  return falha instanceof ErroApi ? falha.message : "Não foi possível carregar o histórico.";
+}
 
 export default function PaginaHistorico() {
   const [filtro, setFiltro] = useState<ValoresFiltro>(FILTRO_VAZIO);
   const filtroAtrasado = useAtraso(filtro); // espera parar de digitar
-  const chave = JSON.stringify(filtroAtrasado);
-  const problemaPeriodo = validarPeriodo(filtroAtrasado.de, filtroAtrasado.ate); // mesma regra do back-end
+  const [estado, despachar] = useReducer(reduzir, INICIAL);
 
-  // Primeira página: recarrega quando os filtros mudam.
-  const primeira = useConsulta(
-    () =>
-      problemaPeriodo
-        ? Promise.reject(new ErroApi(problemaPeriodo, 400))
-        : api.historico({ ...filtroAtrasado, pagina: 0, tamanho: POR_PAGINA }),
-    [chave],
-  );
-
-  // Páginas seguintes ("Carregar mais"), sempre ligadas aos filtros que as geraram.
-  const [mais, setMais] = useState<{ chave: string; pagina: number; itens: Movimentacao[] }>({
-    chave: "",
-    pagina: 0,
-    itens: [],
-  });
-  const [carregandoMais, setCarregandoMais] = useState(false);
-  const [erroMais, setErroMais] = useState<string | null>(null);
-  const extras = mais.chave === chave ? mais : { chave, pagina: 0, itens: [] };
-
-  const itens = [...(primeira.dados?.itens ?? []), ...extras.itens];
-  const total = primeira.dados?.total ?? 0;
+  // Filtro mudou: busca a primeira página de novo. Respostas de filtros antigos são ignoradas.
+  useEffect(() => {
+    let ativo = true;
+    const problema = validarPeriodo(filtroAtrasado.de, filtroAtrasado.ate); // mesma regra do back-end
+    const busca = problema
+      ? Promise.reject(new ErroApi(problema, 400))
+      : api.historico({ ...filtroAtrasado, pagina: 0, tamanho: POR_PAGINA });
+    busca
+      .then((resposta) => ativo && despachar({ tipo: "buscou", resposta }))
+      .catch((falha) => ativo && despachar({ tipo: "falhou", mensagem: mensagemDe(falha) }));
+    return () => {
+      ativo = false;
+    };
+  }, [filtroAtrasado]);
 
   async function carregarMais() {
-    setCarregandoMais(true);
-    setErroMais(null);
+    despachar({ tipo: "pediuMais" });
     try {
-      const proxima = extras.pagina + 1;
-      const pagina = await api.historico({ ...filtroAtrasado, pagina: proxima, tamanho: POR_PAGINA });
-      setMais({ chave, pagina: proxima, itens: [...extras.itens, ...pagina.itens] });
+      const resposta = await api.historico({ ...filtroAtrasado, pagina: estado.pagina + 1, tamanho: POR_PAGINA });
+      despachar({ tipo: "carregouMais", resposta });
     } catch (falha) {
-      setErroMais(falha instanceof ErroApi ? falha.message : "Não foi possível carregar mais.");
-    } finally {
-      setCarregandoMais(false);
+      despachar({ tipo: "falhou", mensagem: mensagemDe(falha) });
     }
   }
+
+  const { itens, total, situacao, erro } = estado;
 
   return (
     <section aria-labelledby="titulo">
@@ -66,20 +94,21 @@ export default function PaginaHistorico() {
       <FiltrosHistorico valores={filtro} aoMudar={setFiltro} />
 
       <p role="status" aria-live="polite" className="text-[0.94rem] text-suave">
-        {primeira.dados && total > 0 && `Mostrando ${itens.length} de ${plural(total, "movimentação", "movimentações")}.`}
+        {total > 0 && `Mostrando ${itens.length} de ${plural(total, "movimentação", "movimentações")}.`}
       </p>
 
-      {primeira.carregando && <EstadoLista>Carregando histórico…</EstadoLista>}
-      {primeira.erro && <EstadoLista tipo="erro">{primeira.erro}</EstadoLista>}
-      {primeira.dados && total === 0 && <EstadoLista>Nenhuma movimentação encontrada com esses filtros.</EstadoLista>}
-      {!primeira.erro && itens.length > 0 && <TabelaHistorico itens={itens} />}
+      {situacao === "carregando" && <EstadoLista>Carregando histórico…</EstadoLista>}
+      {erro && <EstadoLista tipo="erro">{erro}</EstadoLista>}
+      {situacao === "pronto" && total === 0 && (
+        <EstadoLista>Nenhuma movimentação encontrada com esses filtros.</EstadoLista>
+      )}
+      {itens.length > 0 && <TabelaHistorico itens={itens} />}
 
-      {!primeira.erro && itens.length < total && (
-        <div className="mt-4 flex flex-col items-center gap-2">
-          <Botao variante="contorno" onClick={carregarMais} disabled={carregandoMais}>
-            {carregandoMais ? "Carregando…" : "Carregar mais"}
+      {itens.length > 0 && itens.length < total && (
+        <div className="mt-4 flex justify-center">
+          <Botao variante="contorno" onClick={carregarMais} disabled={situacao === "carregandoMais"}>
+            {situacao === "carregandoMais" ? "Carregando…" : "Carregar mais"}
           </Botao>
-          {erroMais && <p role="alert" className="m-0 font-bold text-vermelho-texto">{erroMais}</p>}
         </div>
       )}
     </section>

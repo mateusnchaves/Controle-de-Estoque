@@ -8,6 +8,10 @@ type Estado<T> = { dados: T | null; erro: string | null; carregando: boolean };
 /**
  * Carrega dados da API e expõe os três estados de toda lista: carregando, erro e dados.
  * Refaz a busca quando alguma dependência muda.
+ *
+ * "carregando" só vale para a primeira carga. Quando um filtro muda, os dados atuais
+ * continuam na tela até os novos chegarem (de propósito: a lista não pisca a cada letra
+ * digitada na busca). Se a busca falhar, o erro substitui os dados.
  */
 export function useConsulta<T>(buscar: () => Promise<T>, dependencias: unknown[]) {
   const [estado, setEstado] = useState<Estado<T>>({ dados: null, erro: null, carregando: true });
