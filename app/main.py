@@ -34,24 +34,72 @@ async def ciclo_de_vida(app: FastAPI):
     yield
 
 
+DESCRICAO = """
+API para consultar o estoque por **produto, lote e local** e registrar entradas e saídas.
+
+## Como testar por aqui
+
+1. Abra **Autenticação → POST /api/auth/login**, clique em *Try it out* e envie o usuário e a
+   senha (`operador` ou `consulta`; as senhas ficam no `.env`).
+2. Copie o valor de `token` da resposta.
+3. Clique em **Authorize** (cadeado, no topo), cole o token e confirme.
+
+Pronto: as outras rotas passam a responder. O perfil `consulta` lê tudo, mas recebe **403**
+ao tentar registrar uma movimentação.
+
+## Erros
+
+Todos os erros têm o mesmo formato, com mensagem em português:
+
+```json
+{ "erro": "Saldo insuficiente: disponível 18, solicitado 25." }
+```
+
+Erros de validação (422) trazem também `campos`, com a mensagem de cada campo inválido.
+
+## Datas
+
+Datas de validade e filtros usam `AAAA-MM-DD`. "Hoje" e os períodos consideram o fuso
+**America/Sao_Paulo**; as datas das movimentações são devolvidas em UTC (ISO 8601).
+"""
+
+GRUPOS = [
+    {"name": "Autenticação", "description": "Login e dados do usuário logado."},
+    {"name": "Estoque", "description": "Produtos, lotes e locais, com busca e filtro."},
+    {"name": "Movimentações", "description": "Entradas, saídas e o histórico (imutável)."},
+    {"name": "Alertas", "description": "Lotes vencidos ou perto do vencimento e produtos abaixo do mínimo."},
+    {"name": "Indicadores", "description": "Números gerais para o painel."},
+]
+
 app = FastAPI(
     title="Controle de Estoque — Day Pharma",
-    description="API para consultar estoque por produto, lote e local e registrar movimentações.",
+    description=DESCRICAO,
     version="1.0.0",
+    openapi_tags=GRUPOS,
     lifespan=ciclo_de_vida,
 )
 registrar_tratadores(app)
 
+
+def erro(descricao: str, exemplo: str) -> dict:
+    """Documenta uma resposta de erro no /docs, com um exemplo real da mensagem."""
+    return {
+        "model": Erro,
+        "description": descricao,
+        "content": {"application/json": {"example": {"erro": exemplo}}},
+    }
+
+
 # Toda rota da API exige login, exceto o próprio login.
 LOGADO = [Depends(usuario_atual)]
-SEM_LOGIN = {401: {"model": Erro, "description": "Sem login, sessão expirada ou token inválido"}}
+SEM_LOGIN = {401: erro("Sem login, sessão expirada ou token inválido", "Faça login para continuar.")}
 
 
 @app.post(
     "/api/auth/login",
-    response_model=Sessao,
+    response_model=Sessao, summary="Entrar (obter token)",
     tags=["Autenticação"],
-    responses={401: {"model": Erro, "description": "Usuário ou senha incorretos"}},
+    responses={401: erro("Usuário ou senha incorretos", "Usuário ou senha incorretos.")},
 )
 def login(dados: Credenciais, conexao: sqlite3.Connection = Depends(obter_conexao)):
     """Troca usuário e senha por um token válido por 8 horas.
@@ -64,14 +112,14 @@ def login(dados: Credenciais, conexao: sqlite3.Connection = Depends(obter_conexa
     return {"token": criar_token(usuario), "usuario": usuario}
 
 
-@app.get("/api/auth/eu", response_model=Usuario, tags=["Autenticação"], responses=SEM_LOGIN)
+@app.get("/api/auth/eu", response_model=Usuario, summary="Usuário logado", tags=["Autenticação"], responses=SEM_LOGIN)
 def quem_sou_eu(usuario: dict = Depends(usuario_atual)):
     """Dados do usuário dono do token (usado pela tela para saber o papel)."""
     return usuario
 
 
 @app.get(
-    "/api/produtos", response_model=list[Produto], tags=["Estoque"],
+    "/api/produtos", response_model=list[Produto], summary="Listar produtos e lotes", tags=["Estoque"],
     dependencies=LOGADO, responses=SEM_LOGIN,
 )
 def listar_produtos(
@@ -84,7 +132,7 @@ def listar_produtos(
 
 
 @app.get(
-    "/api/locais", response_model=list[str], tags=["Estoque"],
+    "/api/locais", response_model=list[str], summary="Listar locais", tags=["Estoque"],
     dependencies=LOGADO, responses=SEM_LOGIN,
 )
 def listar_locais(conexao: sqlite3.Connection = Depends(obter_conexao)):
@@ -94,16 +142,27 @@ def listar_locais(conexao: sqlite3.Connection = Depends(obter_conexao)):
 
 @app.post(
     "/api/movimentacoes",
-    response_model=Movimentacao,
+    response_model=Movimentacao, summary="Registrar entrada ou saída",
     status_code=201,
     tags=["Movimentações"],
     responses={
-        400: {"model": Erro, "description": "Requisição mal formada"},
+        400: erro("Corpo da requisição não é um JSON válido",
+                  "O corpo da requisição não é um JSON válido."),
         **SEM_LOGIN,
-        403: {"model": Erro, "description": "Perfil de consulta não pode movimentar"},
-        404: {"model": Erro, "description": "Lote não encontrado"},
-        409: {"model": Erro, "description": "Saldo insuficiente para a saída"},
-        422: {"model": Erro, "description": "Dados inválidos"},
+        403: erro("Perfil de consulta não pode movimentar",
+                  "Seu perfil é somente de consulta: você pode ver o estoque, "
+                  "mas não registrar movimentações."),
+        404: erro("Lote não encontrado", "Lote 999 não encontrado."),
+        409: erro("Saldo insuficiente para a saída",
+                  "Saldo insuficiente: disponível 18, solicitado 25."),
+        422: {
+            "model": Erro,
+            "description": "Dados inválidos",
+            "content": {"application/json": {"example": {
+                "erro": "A quantidade deve ser um número inteiro maior que zero.",
+                "campos": {"quantidade": "A quantidade deve ser um número inteiro maior que zero."},
+            }}},
+        },
     },
 )
 def registrar_movimentacao(
@@ -122,10 +181,13 @@ def registrar_movimentacao(
 
 @app.get(
     "/api/movimentacoes",
-    response_model=PaginaMovimentacoes,
+    response_model=PaginaMovimentacoes, summary="Histórico de movimentações",
     tags=["Movimentações"],
     dependencies=LOGADO,
-    responses={400: {"model": Erro, "description": "Período inválido"}, **SEM_LOGIN},
+    responses={
+        400: erro("Período invertido", "A data inicial deve ser anterior ou igual à data final."),
+        **SEM_LOGIN,
+    },
 )
 def listar_movimentacoes(
     lote_id: int | None = Query(None, description="Filtra o histórico de um lote"),
@@ -147,7 +209,7 @@ def listar_movimentacoes(
 
 
 @app.get(
-    "/api/indicadores", response_model=Indicadores, tags=["Indicadores"],
+    "/api/indicadores", response_model=Indicadores, summary="Indicadores do estoque", tags=["Indicadores"],
     dependencies=LOGADO, responses=SEM_LOGIN,
 )
 def indicadores(conexao: sqlite3.Connection = Depends(obter_conexao)):
@@ -156,7 +218,7 @@ def indicadores(conexao: sqlite3.Connection = Depends(obter_conexao)):
 
 
 @app.get(
-    "/api/alertas/vencimento", response_model=AlertasVencimento, tags=["Alertas"],
+    "/api/alertas/vencimento", response_model=AlertasVencimento, summary="Lotes vencidos e vencendo", tags=["Alertas"],
     dependencies=LOGADO, responses=SEM_LOGIN,
 )
 def alertas_vencimento(
@@ -168,7 +230,7 @@ def alertas_vencimento(
 
 
 @app.get(
-    "/api/alertas/estoque-minimo", response_model=list[ProdutoAbaixoDoMinimo], tags=["Alertas"],
+    "/api/alertas/estoque-minimo", response_model=list[ProdutoAbaixoDoMinimo], summary="Produtos abaixo do mínimo", tags=["Alertas"],
     dependencies=LOGADO, responses=SEM_LOGIN,
 )
 def alertas_estoque_minimo(conexao: sqlite3.Connection = Depends(obter_conexao)):

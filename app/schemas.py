@@ -33,6 +33,13 @@ class NovaMovimentacao(BaseModel):
 
 
 class Movimentacao(BaseModel):
+    model_config = {"json_schema_extra": {"examples": [{
+        "id": 1010, "lote_id": 102, "lote": "DIP-B2404", "local": "FRACIONADOS",
+        "produto_codigo": "MED-001", "produto_nome": "Dipirona 500 mg", "tipo": "SAIDA",
+        "quantidade": 5, "data": "2026-12-04T14:30:00Z", "observacao": "Separação de pedido",
+        "usuario": "operador", "saldo_atual_lote": 13,
+    }]}}
+
     id: int
     lote_id: int
     lote: str
@@ -105,6 +112,12 @@ class Usuario(BaseModel):
 
 
 class Sessao(BaseModel):
+    model_config = {"json_schema_extra": {"examples": [{
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "tipo": "bearer",
+        "usuario": {"login": "operador", "nome": "Operador de demonstração", "papel": "operador"},
+    }]}}
+
     token: str
     tipo: str = "bearer"
     usuario: Usuario
