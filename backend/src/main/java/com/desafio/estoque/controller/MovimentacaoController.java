@@ -37,9 +37,9 @@ public class MovimentacaoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Registrar entrada ou saída",
-            description = "Uma saída nunca deixa o saldo do lote negativo: sem saldo, responde 409.")
+            description = "Só o perfil OPERADOR. Uma saída nunca deixa o saldo do lote negativo: sem saldo, responde 409.")
     public MovimentacaoResposta registrar(@Valid @RequestBody NovaMovimentacao dados, Principal usuario) {
-        return movimentacoes.registrar(dados, usuario == null ? "sistema" : usuario.getName());
+        return movimentacoes.registrar(dados, usuario.getName()); // login de quem está no token
     }
 
     @GetMapping
