@@ -1,21 +1,13 @@
 package com.desafio.estoque;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 
-@SpringBootTest
-@Import(MySqlDeTeste.class)
-class CargaInicialTest {
-
-    @Autowired
-    JdbcTemplate jdbc;
+class CargaInicialTest extends TesteDeIntegracao {
 
     @Test
     void importaTodosOsDadosDoArquivo() {
@@ -41,7 +33,7 @@ class CargaInicialTest {
     @Test
     void bancoRecusaQuantidadeNegativa() {
         // o CHECK do banco é a última barreira contra saldo negativo
-        org.assertj.core.api.Assertions.assertThatThrownBy(
+        assertThatThrownBy(
                 () -> jdbc.update("UPDATE lotes SET quantidade = -1 WHERE id = 101"))
             .hasMessageContaining("ck_lotes_quantidade");
     }
