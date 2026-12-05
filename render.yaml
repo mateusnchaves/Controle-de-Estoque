@@ -1,0 +1,15 @@
+# Publicação no Render (https://render.com) usando o Dockerfile do projeto.
+# No painel: New > Blueprint > escolha este repositório. O Render pede as senhas na criação.
+services:
+  - type: web
+    name: controle-estoque
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    envVars:
+      - key: ESTOQUE_JWT_SEGREDO
+        generateValue: true   # o Render gera uma chave aleatória
+      - key: ESTOQUE_SENHA_OPERADOR
+        sync: false           # informada no painel, nunca no repositório
+      - key: ESTOQUE_SENHA_CONSULTA
+        sync: false

@@ -95,6 +95,11 @@ Se mudar uma senha no `.env`, basta reiniciar a aplicação.
 pytest
 ```
 
+No GitHub, o workflow `.github/workflows/testes.yml` roda a cada push:
+
+- o `pytest`;
+- a construção da imagem Docker, subindo o container e conferindo que a página responde, a API sem login devolve 401 e o login funciona.
+
 Os testes cobrem:
 
 - saída maior que o saldo é recusada (409) e o saldo não muda;
@@ -106,6 +111,16 @@ Os testes cobrem:
 - busca, filtro e consistência da carga: a soma das movimentações de cada lote bate com a quantidade dele;
 - filtros do histórico (tipo, produto/lote, período no fuso de São Paulo, período invertido → 400), paginação e indicadores;
 - autenticação: toda rota da API sem login → 401, token expirado ou adulterado → 401, senha errada → 401, perfil consulta tentando movimentar → 403 sem mudar o saldo, quem registrou fica no histórico e a senha nunca é gravada em texto.
+
+## Publicação online
+
+O projeto já vem pronto para o [Render](https://render.com), que constrói o `Dockerfile`:
+
+1. Suba o repositório para o GitHub.
+2. No Render: **New → Blueprint** e escolha o repositório. O `render.yaml` cria o serviço.
+3. Quando o Render pedir, preencha `ESTOQUE_SENHA_OPERADOR` e `ESTOQUE_SENHA_CONSULTA`. A chave JWT é gerada sozinha.
+
+No plano gratuito não há disco persistente: a cada novo deploy ou quando o serviço "dorme" por inatividade, o banco volta aos dados iniciais. Para uma demonstração isso é até útil. Para uso real, bastaria um disco persistente montado em `/data`. O primeiro acesso depois de um tempo parado pode levar uns 30 segundos.
 
 ## Estrutura
 
@@ -122,6 +137,8 @@ app/
 dados/            # carga inicial (JSON fornecido no desafio)
 tests/            # testes com pytest
 Dockerfile, docker-compose.yml
+render.yaml       # publicação no Render
+.github/workflows/testes.yml  # CI: testes + imagem Docker
 ```
 
 ## Banco de dados
@@ -247,4 +264,5 @@ O campo `campos` só aparece em erros de validação. Os códigos usados são:
 - **Cadastro de novos lotes** e **transferência entre locais**.
 - **FEFO**: sugerir na saída o lote que vence primeiro.
 - Tirar lotes vencidos do saldo do estoque mínimo, ou mostrar as duas visões.
-- Testes do front-end e integração contínua (CI) rodando o `pytest`.
+- Testes do front-end (por exemplo, com Playwright) no mesmo CI.
+- Banco persistente na publicação (disco no Render ou PostgreSQL).
