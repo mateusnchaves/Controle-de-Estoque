@@ -67,7 +67,7 @@ jobs:
           curl -fs $URL/login > /dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' $URL/api/produtos)" = "401"
           TOKEN=$(curl -fs -X POST $URL/api/auth/login -H 'Content-Type: application/json' \
-            -d '{"login": "operador", "senha": "troque-esta-senha"}' | jq -r .token)
+            -d '{"login": "operador", "senha": "operador123"}' | jq -r .token)
           test "$(curl -fs $URL/api/produtos -H "Authorization: Bearer $TOKEN" | jq length)" = "6"
           # saída maior que o saldo: 409 e mensagem clara
           RESPOSTA=$(curl -s -w '\n%{http_code}' -X POST $URL/api/movimentacoes \

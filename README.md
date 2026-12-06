@@ -36,7 +36,7 @@ O navegador só conversa com o Next. O Next encaminha `/api/*` para a API Java. 
 
 ## Como rodar
 
-Antes de tudo, crie o `.env` a partir do exemplo e troque as senhas:
+Antes de tudo, crie o `.env` a partir do exemplo (ele já vem com senhas de demonstração; troque-as se for usar fora da sua máquina):
 
 ```bash
 cp .env.example .env        # Windows (PowerShell): Copy-Item .env.example .env
@@ -88,12 +88,12 @@ Pré-requisitos: **JDK 21**, **Node 20+** e um **MySQL 8** rodando.
 
 ### Usuários de demonstração
 
-São criados quando a API sobe, com as senhas do `.env`:
+São criados quando a API sobe, com as senhas do `.env`. Com o `.env.example` sem alterações:
 
-| Usuário | Perfil | Pode |
-|---|---|---|
-| `operador` | OPERADOR | ver tudo e registrar entradas e saídas |
-| `consulta` | CONSULTA | só ver: o botão Movimentar não aparece e a API responde 403 |
+| Usuário | Senha (do `.env.example`) | Perfil | Pode |
+|---|---|---|---|
+| `operador` | `operador123` | OPERADOR | ver tudo e registrar entradas e saídas |
+| `consulta` | `consulta123` | CONSULTA | só ver: o botão Movimentar não aparece e a API responde 403 |
 
 ### Variáveis de ambiente
 
