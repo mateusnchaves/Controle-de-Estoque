@@ -6,6 +6,7 @@ services:
     runtime: docker
     rootDir: backend
     plan: free
+    region: virginia       # perto do banco (TiDB Cloud em AWS us-east-1)
     healthCheckPath: /actuator/health
     envVars:
       - key: DB_URL          # ex.: jdbc:mysql://HOST:4000/estoque?sslMode=VERIFY_IDENTITY&createDatabaseIfNotExist=true
