@@ -105,16 +105,6 @@ São criados quando a API sobe, com as senhas do `.env`:
 | `DB_URL`, `DB_USUARIO` | Conexão com o banco, quando roda sem Docker (padrão: `localhost:3306/estoque`, usuário `estoque`) |
 | `API_URL` | No front-end, endereço da API (padrão: `http://localhost:8080`) |
 
-## Publicação (gratuita)
-
-| Parte | Onde | Observação |
-|---|---|---|
-| Front-end | **Vercel** (Hobby) | Pasta `frontend`, variável `API_URL` com o endereço da API. |
-| API | **Render** (web service gratuito, pelo [`render.yaml`](render.yaml)) | Dorme após 15 minutos sem uso; o primeiro acesso leva cerca de 1 minuto. A tela avisa que o servidor está iniciando. |
-| Banco | **TiDB Cloud Starter** | Compatível com MySQL, gratuito. |
-
-O TiDB vem com os `CHECK` desligados por padrão (`tidb_enable_check_constraint`). Na versão publicada, a regra do saldo continua garantida pelo `UPDATE` condicional e pela validação da API; só a "última barreira" no banco não existe ali. No Docker e no CI, que usam MySQL, o `CHECK` vale normalmente. Testei a API contra um TiDB 8.5 local antes de publicar: migrations, busca sem acento, regra de saldo, alertas e filtros se comportaram igual ao MySQL.
-
 ## Testes
 
 ```bash
@@ -282,7 +272,7 @@ A primeira versão foi feita em Python (FastAPI + SQLite + HTML/JS puro) e está
 
 ## O que eu faria a seguir
 
-- **Publicação sem "sono":** um plano pago ou uma VM própria rodando o `docker compose`, com MySQL de verdade e sem a espera de 1 minuto.
+- **Publicação online:** uma VM rodando o mesmo `docker compose` (MySQL de verdade) ou serviços gerenciados para a API, o banco e o front-end.
 - **Cadastros:** novos lotes e produtos, e transferência entre locais.
 - **FEFO:** sugerir na saída o lote que vence primeiro.
 - **Mínimo sem vencidos:** tirar lotes vencidos do saldo do estoque mínimo, ou mostrar as duas visões.

@@ -16,8 +16,8 @@ import type {
 } from "@/types/api";
 
 const MENSAGEM_GENERICA = "Não foi possível falar com o servidor. Tente novamente.";
-// Na publicação gratuita, a API "dorme" sem uso e leva cerca de 1 minuto para acordar.
-const MENSAGEM_ACORDANDO = "O servidor está iniciando (pode levar até 1 minuto). Tente novamente em instantes.";
+// 502/503/504 sem corpo da API: ela ainda está subindo (ex.: logo após o docker compose up).
+const MENSAGEM_ACORDANDO = "O servidor está iniciando. Tente novamente em instantes.";
 const CHAVE_TOKEN = "estoque.token";
 
 /** Erro devolvido pela API, já com a mensagem em português que vem do back-end. */
