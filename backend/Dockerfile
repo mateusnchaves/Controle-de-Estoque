@@ -12,6 +12,8 @@ FROM eclipse-temurin:21-jre
 RUN useradd --create-home estoque
 WORKDIR /app
 COPY --from=build /app/target/estoque-api-*.jar app.jar
+# Cabe em máquinas pequenas (ex.: 512 MB do plano gratuito do Render) e sobe mais rápido
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k"
 USER estoque
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

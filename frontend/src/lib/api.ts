@@ -16,6 +16,8 @@ import type {
 } from "@/types/api";
 
 const MENSAGEM_GENERICA = "Não foi possível falar com o servidor. Tente novamente.";
+// Na publicação gratuita, a API "dorme" sem uso e leva cerca de 1 minuto para acordar.
+const MENSAGEM_ACORDANDO = "O servidor está iniciando (pode levar até 1 minuto). Tente novamente em instantes.";
 const CHAVE_TOKEN = "estoque.token";
 
 /** Erro devolvido pela API, já com a mensagem em português que vem do back-end. */
@@ -59,6 +61,9 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
   }
 
   const corpo = await resposta.json().catch(() => null);
+  if ([502, 503, 504].includes(resposta.status) && !corpo?.erro) {
+    throw new ErroApi(MENSAGEM_ACORDANDO, resposta.status);
+  }
   if (resposta.status === 401 && caminho !== "/api/auth/login") {
     tokenSalvo.limpar();
     aoPerderSessao?.(corpo?.erro ?? "Faça login para continuar.");

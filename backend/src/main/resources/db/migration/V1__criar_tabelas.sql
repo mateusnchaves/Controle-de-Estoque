@@ -1,5 +1,7 @@
 -- Estrutura do controle de estoque (MySQL 8).
 -- As regras de integridade ficam no banco: CHECKs, UNIQUEs e chaves estrangeiras.
+-- O collation utf8mb4_0900_ai_ci (sem diferenciar maiúsculas nem acentos) é explícito em cada
+-- tabela para a busca funcionar igual em qualquer servidor compatível com MySQL.
 
 CREATE TABLE produtos (
     id             BIGINT       NOT NULL AUTO_INCREMENT,
@@ -10,7 +12,7 @@ CREATE TABLE produtos (
     PRIMARY KEY (id),
     CONSTRAINT uk_produtos_codigo UNIQUE (codigo),
     CONSTRAINT ck_produtos_estoque_minimo CHECK (estoque_minimo >= 0)
-);
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 CREATE TABLE lotes (
     id            BIGINT      NOT NULL AUTO_INCREMENT,
@@ -24,7 +26,7 @@ CREATE TABLE lotes (
     CONSTRAINT uk_lotes_produto_codigo_local UNIQUE (produto_id, codigo, local_estoque),
     CONSTRAINT ck_lotes_quantidade CHECK (quantidade >= 0),
     CONSTRAINT ck_lotes_local CHECK (local_estoque IN ('CENTRAL', 'FRACIONADOS', 'CONTROLADOS', 'VOLUMOSOS'))
-);
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 CREATE TABLE movimentacoes (
     id         BIGINT       NOT NULL AUTO_INCREMENT,
@@ -38,7 +40,7 @@ CREATE TABLE movimentacoes (
     CONSTRAINT fk_movimentacoes_lote FOREIGN KEY (lote_id) REFERENCES lotes (id),
     CONSTRAINT ck_movimentacoes_tipo CHECK (tipo IN ('ENTRADA', 'SAIDA')),
     CONSTRAINT ck_movimentacoes_quantidade CHECK (quantidade > 0)
-);
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 CREATE INDEX idx_movimentacoes_data_hora ON movimentacoes (data_hora);
 
@@ -51,4 +53,4 @@ CREATE TABLE usuarios (
     PRIMARY KEY (id),
     CONSTRAINT uk_usuarios_login UNIQUE (login),
     CONSTRAINT ck_usuarios_papel CHECK (papel IN ('OPERADOR', 'CONSULTA'))
-);
+) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
